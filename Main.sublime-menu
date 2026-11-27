@@ -3,30 +3,21 @@
         "caption": "Preferences",
         "mnemonic": "n",
         "id": "preferences",
-        "children":
-        [
+        "children": [
             {
                 "caption": "Package Settings",
                 "mnemonic": "P",
                 "id": "package-settings",
-                "children":
-                [
+                "children": [
                     {
                         "caption": "Table Editor",
-                        "children":
-                        [
-                            {
-                                "command": "open_file",
-                                "args": {"file": "${packages}/Table Editor/README.md"},
-                                "caption": "README"
-                            },
+                        "children": [
                             {
                                 "command": "open_file",
                                 "args": {
-                                    "file": "${packages}/Table Editor/Default (OSX).sublime-keymap",
-                                    "platform": "OSX"
+                                    "file": "${packages}/Table Editor/README.md"
                                 },
-                                "caption": "Key Bindings – Default"
+                                "caption": "README"
                             },
                             {
                                 "command": "open_file",

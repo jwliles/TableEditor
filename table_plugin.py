@@ -21,20 +21,20 @@
 # You should have received a copy of the GNU General Public License
 # along with SublimeTableEditor.  If not, see <http://www.gnu.org/licenses/>.
 
-import sublime
-import sublime_plugin
 import re
 
+import sublime
+import sublime_plugin
+
 try:
-    from . import table_lib as tlib
     from . import table_base as tbase
-except ValueError:
-    import table_lib as tlib
+    from . import table_lib as tlib
+except (ImportError, ValueError):
     import table_base as tbase
+    import table_lib as tlib
 
 
 class TableContext:
-
     def __init__(self, view, sel, syntax):
         self.view = view
         (sel_row, sel_col) = self.view.rowcol(sel.begin())
@@ -50,20 +50,20 @@ class TableContext:
 
         self.table = self.syntax.table_parser.parse_text(self.table_text)
         self.table_driver = self.syntax.table_driver
-        self.field_num = self.table_driver.visual_to_internal_index(self.table, self.table_pos).field_num
+        self.field_num = self.table_driver.visual_to_internal_index(
+            self.table, self.table_pos
+        ).field_num
 
     def _get_table_text(self, first_table_row, last_table_row):
-        begin_point = self.view.line(self.view.text_point(first_table_row, 0)
-                                     ).begin()
-        end_point = self.view.line(self.view.text_point(last_table_row, 0)
-                                   ).end()
+        begin_point = self.view.line(self.view.text_point(first_table_row, 0)).begin()
+        end_point = self.view.line(self.view.text_point(last_table_row, 0)).end()
         return self.view.substr(sublime.Region(begin_point, end_point))
 
     def _get_last_table_row(self, sel_row, sel_col):
         row = sel_row
         last_table_row = sel_row
         last_line = self.view.rowcol(self.view.size())[0]
-        while (row <= last_line and self._is_table_row(row)):
+        while row <= last_line and self._is_table_row(row):
             last_table_row = row
             row = row + 1
         return last_table_row
@@ -71,7 +71,7 @@ class TableContext:
     def _get_first_table_row(self, sel_row, sel_col):
         row = sel_row
         first_table_row = sel_row
-        while (row >= 0 and self._is_table_row(row)):
+        while row >= 0 and self._is_table_row(row):
             first_table_row = row
             row = row - 1
         return first_table_row
@@ -93,56 +93,31 @@ class TableContext:
 
 
 class AbstractTableCommand(sublime_plugin.TextCommand):
-
     def detect_syntax(self):
-        if self.view.settings().has("table_editor_syntax"):
-            syntax_name = self.view.settings().get("table_editor_syntax")
-        else:
-            syntax_name = self.auto_detect_syntax_name()
-
         table_configuration = tbase.TableConfiguration()
 
-        border_style = (self.view.settings().get("table_editor_border_style", None)
-                        or self.view.settings().get("table_editor_style", None))
-        if border_style == "emacs":
-            table_configuration.hline_out_border = '|'
-            table_configuration.hline_in_border = '+'
-        elif border_style == "grid":
-            table_configuration.hline_out_border = '+'
-            table_configuration.hline_in_border = '+'
-        elif border_style == "simple":
-            table_configuration.hline_out_border = '|'
-            table_configuration.hline_in_border = '|'
-
-        if self.view.settings().has("table_editor_custom_column_alignment"):
-            table_configuration.custom_column_alignment = self.view.settings().get("table_editor_custom_column_alignment")
-
         if self.view.settings().has("table_editor_keep_space_left"):
-            table_configuration.keep_space_left = self.view.settings().get("table_editor_keep_space_left")
+            table_configuration.keep_space_left = bool(
+                self.view.settings().get("table_editor_keep_space_left")
+            )
 
         if self.view.settings().has("table_editor_align_number_right"):
-            table_configuration.align_number_right = self.view.settings().get("table_editor_align_number_right")
+            table_configuration.align_number_right = bool(
+                self.view.settings().get("table_editor_align_number_right")
+            )
 
         if self.view.settings().has("table_editor_detect_header"):
-            table_configuration.detect_header = self.view.settings().get("table_editor_detect_header")
+            table_configuration.detect_header = bool(
+                self.view.settings().get("table_editor_detect_header")
+            )
 
         if self.view.settings().has("table_editor_intelligent_formatting"):
-            table_configuration.intelligent_formatting = self.view.settings().get("table_editor_intelligent_formatting")
+            table_configuration.intelligent_formatting = bool(
+                self.view.settings().get("table_editor_intelligent_formatting")
+            )
 
-        syntax = tlib.create_syntax(syntax_name, table_configuration)
+        syntax = tlib.multi_markdown_syntax(table_configuration)
         return syntax
-
-    def auto_detect_syntax_name(self):
-        view_syntax = self.view.settings().get('syntax')
-        if (view_syntax == 'Packages/Markdown/MultiMarkdown.tmLanguage' or
-                view_syntax == 'Packages/Markdown/Markdown.tmLanguage'):
-            return "MultiMarkdown"
-        elif view_syntax == 'Packages/Textile/Textile.tmLanguage':
-            return "Textile"
-        elif (view_syntax == 'Packages/RestructuredText/reStructuredText.tmLanguage'):
-            return "reStructuredText"
-        else:
-            return "Simple"
 
     def merge(self, edit, ctx):
         table = ctx.table
@@ -156,16 +131,16 @@ class AbstractTableCommand(sublime_plugin.TextCommand):
             if old_text != new_text:
                 self.view.replace(edit, region, new_text)
 
-        #case 1: some lines inserted
+        # case 1: some lines inserted
         if len(rows) < len(new_lines):
             row = last_table_row
-            for new_text in new_lines[len(rows):]:
+            for new_text in new_lines[len(rows) :]:
                 end_point = self.view.line(self.view.text_point(row, 0)).end()
                 self.view.insert(edit, end_point, "\n" + new_text)
                 row = row + 1
-        #case 2: some lines deleted
+        # case 2: some lines deleted
         elif len(rows) > len(new_lines):
-            for row in rows[len(new_lines):]:
+            for row in rows[len(new_lines) :]:
                 region = self.view.line(self.view.text_point(row, 0))
                 self.view.erase(edit, region)
 
@@ -187,11 +162,14 @@ class AbstractTableCommand(sublime_plugin.TextCommand):
         try:
             msg, table_pos = self.run_operation(ctx)
             self.merge(edit, ctx)
-            sublime.status_message("Table Editor: {0}".format(msg))
+            sublime.status_message(f"Table Editor: {msg}")
             return self.table_pos_sel(ctx, table_pos)
         except tbase.TableException as err:
-            sublime.status_message("Table Editor: {0}".format(err))
+            sublime.status_message(f"Table Editor: {err}")
             return self.table_pos_sel(ctx, ctx.table_pos)
+
+    def run_operation(self, ctx):
+        raise NotImplementedError
 
     def visual_field_sel(self, ctx, row_num, visual_field_num):
         if ctx.table.empty():
@@ -203,8 +181,7 @@ class AbstractTableCommand(sublime_plugin.TextCommand):
         return sublime.Region(pt, pt)
 
     def table_pos_sel(self, ctx, table_pos):
-        return self.visual_field_sel(ctx, table_pos.row_num,
-                                     table_pos.field_num)
+        return self.visual_field_sel(ctx, table_pos.row_num, table_pos.field_num)
 
     def field_sel(self, ctx, row_num, field_num):
         if ctx.table.empty():
@@ -221,8 +198,28 @@ class TableEditorAlignCommand(AbstractTableCommand):
     Re-align the table without change the current table field.
     Move cursor to begin of the current table field.
     """
+
     def run_operation(self, ctx):
         return ctx.table_driver.editor_align(ctx.table, ctx.table_pos)
+
+
+class TableEditorSetAlignmentCommand(AbstractTableCommand):
+    def is_enabled(self, alignment="left", whole_table=False):
+        selections = self.view.sel()
+        return bool(selections) and all(
+            self.view.substr(self.view.line(sel.begin())).lstrip().startswith("|")
+            for sel in selections
+        )
+
+    def run(self, edit, alignment="left", whole_table=False):
+        self.alignment = alignment
+        self.whole_table = whole_table
+        super().run(edit)
+
+    def run_operation(self, ctx):
+        return ctx.table_driver.editor_set_alignment(
+            ctx.table, ctx.table_pos, self.alignment, self.whole_table
+        )
 
 
 class TableEditorNextField(AbstractTableCommand):
@@ -231,6 +228,7 @@ class TableEditorNextField(AbstractTableCommand):
     Re-align the table, move to the next field.
     Creates a new row if necessary.
     """
+
     def run_operation(self, ctx):
         return ctx.table_driver.editor_next_field(ctx.table, ctx.table_pos)
 
@@ -240,6 +238,7 @@ class TableEditorPreviousField(AbstractTableCommand):
     Key: shift+tab
     Re-align, move to previous field.
     """
+
     def run_operation(self, ctx):
         return ctx.table_driver.editor_previous_field(ctx.table, ctx.table_pos)
 
@@ -251,6 +250,7 @@ class TableEditorNextRow(AbstractTableCommand):
     Creates a new row if necessary.
     At the beginning or end of a line, enter still does new line.
     """
+
     def run_operation(self, ctx):
         return ctx.table_driver.editor_next_row(ctx.table, ctx.table_pos)
 
@@ -260,9 +260,9 @@ class TableEditorMoveColumnLeft(AbstractTableCommand):
     Key: alt+left
     Move the current column left.
     """
+
     def run_operation(self, ctx):
-        return ctx.table_driver.editor_move_column_left(ctx.table,
-                                                        ctx.table_pos)
+        return ctx.table_driver.editor_move_column_left(ctx.table, ctx.table_pos)
 
 
 class TableEditorMoveColumnRight(AbstractTableCommand):
@@ -270,9 +270,9 @@ class TableEditorMoveColumnRight(AbstractTableCommand):
     Key: alt+right
     Move the current column right.
     """
+
     def run_operation(self, ctx):
-        return ctx.table_driver.editor_move_column_right(ctx.table,
-                                                         ctx.table_pos)
+        return ctx.table_driver.editor_move_column_right(ctx.table, ctx.table_pos)
 
 
 class TableEditorDeleteColumn(AbstractTableCommand):
@@ -280,9 +280,9 @@ class TableEditorDeleteColumn(AbstractTableCommand):
     Key: alt+shift+left
     Kill the current column.
     """
+
     def run_operation(self, ctx):
-        return ctx.table_driver.editor_delete_column(ctx.table,
-                                                     ctx.table_pos)
+        return ctx.table_driver.editor_delete_column(ctx.table, ctx.table_pos)
 
 
 class TableEditorInsertColumn(AbstractTableCommand):
@@ -290,9 +290,9 @@ class TableEditorInsertColumn(AbstractTableCommand):
     Keys: alt+shift+right
     Insert a new column to the left of the cursor position.
     """
+
     def run_operation(self, ctx):
-        return ctx.table_driver.editor_insert_column(ctx.table,
-                                                     ctx.table_pos)
+        return ctx.table_driver.editor_insert_column(ctx.table, ctx.table_pos)
 
 
 class TableEditorKillRow(AbstractTableCommand):
@@ -300,6 +300,7 @@ class TableEditorKillRow(AbstractTableCommand):
     Key : alt+shift+up
     Kill the current row.
     """
+
     def run_operation(self, ctx):
         return ctx.table_driver.editor_kill_row(ctx.table, ctx.table_pos)
 
@@ -309,8 +310,70 @@ class TableEditorInsertRow(AbstractTableCommand):
     Key: alt+shift+down
     Insert a new row above the current row.
     """
+
     def run_operation(self, ctx):
         return ctx.table_driver.editor_insert_row(ctx.table, ctx.table_pos)
+
+
+class TableEditorCopyCellCommand(AbstractTableCommand):
+    def run(self, edit, direction=None):
+        self.direction = direction
+        super().run(edit)
+
+    def run_operation(self, ctx):
+        return ctx.table_driver.editor_copy_cell(ctx.table, ctx.table_pos, self.direction)
+
+
+class TableEditorInsertAdjacentCommand(AbstractTableCommand):
+    def run(self, edit, direction=None):
+        self.direction = direction
+        super().run(edit)
+
+    def run_operation(self, ctx):
+        return ctx.table_driver.editor_insert_adjacent(ctx.table, ctx.table_pos, self.direction)
+
+
+class TableEditorDeleteAdjacentCommand(AbstractTableCommand):
+    def run(self, edit, direction=None):
+        self.direction = direction
+        super().run(edit)
+
+    def run_operation(self, ctx):
+        return ctx.table_driver.editor_delete_adjacent(ctx.table, ctx.table_pos, self.direction)
+
+
+class TableEditorDuplicateAdjacentCommand(AbstractTableCommand):
+    def run(self, edit, direction=None):
+        self.direction = direction
+        super().run(edit)
+
+    def run_operation(self, ctx):
+        return ctx.table_driver.editor_duplicate_adjacent(ctx.table, ctx.table_pos, self.direction)
+
+
+class TableEditorSelectCellContentsCommand(AbstractTableCommand):
+    def run_one_sel(self, edit, sel):
+        ctx = self.create_context(sel)
+        if ctx.table[ctx.row_num].is_separator():
+            sublime.status_message("Table Editor: Cannot select a separator cell")
+            return sel
+
+        row = self.view.line(sel.begin())
+        line = ctx.syntax.line_parser.parse(self.view.substr(row))
+        if not 0 <= ctx.visual_field_num < len(line.cells):
+            sublime.status_message("Table Editor: Cell content was not found")
+            return sel
+
+        cell = line.cells[ctx.visual_field_num]
+        text = cell.text
+        leading = len(text) - len(text.lstrip())
+        trailing = len(text) - len(text.rstrip())
+        begin = row.begin() + cell.cell_region.begin + leading
+        end = row.begin() + cell.cell_region.end - trailing
+        if end < begin:
+            end = begin
+        sublime.status_message("Table Editor: Cell contents selected")
+        return sublime.Region(begin, end)
 
 
 class TableEditorMoveRowUp(AbstractTableCommand):
@@ -318,6 +381,7 @@ class TableEditorMoveRowUp(AbstractTableCommand):
     Key: alt+up
     Move the current row up.
     """
+
     def run_operation(self, ctx):
         return ctx.table_driver.editor_move_row_up(ctx.table, ctx.table_pos)
 
@@ -327,9 +391,9 @@ class TableEditorMoveRowDown(AbstractTableCommand):
     Key: alt+down
     Move the current row down.
     """
+
     def run_operation(self, ctx):
-        return ctx.table_driver.editor_move_row_down(ctx.table,
-                                                     ctx.table_pos)
+        return ctx.table_driver.editor_move_row_down(ctx.table, ctx.table_pos)
 
 
 class TableEditorInsertSingleHline(AbstractTableCommand):
@@ -337,19 +401,9 @@ class TableEditorInsertSingleHline(AbstractTableCommand):
     Key: ctrl+k,-
     Insert single horizontal line below current row.
     """
-    def run_operation(self, ctx):
-        return ctx.table_driver.editor_insert_single_hline(ctx.table,
-                                                           ctx.table_pos)
 
-
-class TableEditorInsertDoubleHline(AbstractTableCommand):
-    """
-    Key: ctrl+k,=
-    Insert double horizontal line below current row.
-    """
     def run_operation(self, ctx):
-        return ctx.table_driver.editor_insert_double_hline(ctx.table,
-                                                           ctx.table_pos)
+        return ctx.table_driver.editor_insert_single_hline(ctx.table, ctx.table_pos)
 
 
 class TableEditorHlineAndMove(AbstractTableCommand):
@@ -358,9 +412,9 @@ class TableEditorHlineAndMove(AbstractTableCommand):
     Insert a horizontal line below current row,
     and move the cursor into the row below that line.
     """
+
     def run_operation(self, ctx):
-        return ctx.table_driver.editor_insert_hline_and_move(ctx.table,
-                                                             ctx.table_pos)
+        return ctx.table_driver.editor_insert_hline_and_move(ctx.table, ctx.table_pos)
 
 
 class TableEditorSplitColumnDown(AbstractTableCommand):
@@ -370,9 +424,9 @@ class TableEditorSplitColumnDown(AbstractTableCommand):
     insert new line bellow if current row is last row in the table
     or if next line is hline
     """
+
     def remove_rest_line(self, edit, sel):
-        end_region = self.view.find("\|",
-                                    sel.begin())
+        end_region = self.view.find(r"\|", sel.begin())
         rest_region = sublime.Region(sel.begin(), end_region.begin())
         rest_data = self.view.substr(rest_region)
         self.view.replace(edit, rest_region, "")
@@ -382,23 +436,22 @@ class TableEditorSplitColumnDown(AbstractTableCommand):
         ctx = self.create_context(sel)
         field_num = ctx.field_num
         row_num = ctx.row_num
-        if (ctx.table[row_num].is_separator() or
-                ctx.table[row_num].is_header_separator()):
-            sublime.status_message("Table Editor: Split column is not "
-                                   "permitted for separator or header "
-                                   "separator line")
+        if ctx.table[row_num].is_separator() or ctx.table[row_num].is_header_separator():
+            sublime.status_message(
+                "Table Editor: Split column is not permitted for separator or header separator line"
+            )
             return self.table_pos_sel(ctx, ctx.table_pos)
         if row_num + 1 < len(ctx.table):
             if len(ctx.table[row_num + 1]) - 1 < field_num:
-                sublime.status_message("Table Editor: Split column is not "
-                                       "permitted for short line")
+                sublime.status_message("Table Editor: Split column is not permitted for short line")
                 return self.table_pos_sel(ctx, ctx.table_pos)
             elif ctx.table[row_num + 1][field_num].pseudo():
-                sublime.status_message("Table Editor: Split column is not "
-                                       "permitted to colspan column")
+                sublime.status_message(
+                    "Table Editor: Split column is not permitted to colspan column"
+                )
                 return self.table_pos_sel(ctx, ctx.table_pos)
 
-        (sel_row, sel_col) = self.view.rowcol(sel.begin())
+        (_sel_row, _sel_col) = self.view.rowcol(sel.begin())
         rest_data = self.remove_rest_line(edit, sel)
 
         ctx = self.create_context(sel)
@@ -410,7 +463,9 @@ class TableEditorSplitColumnDown(AbstractTableCommand):
             ctx.table.insert_empty_row(row_num + 1)
 
         row_num = row_num + 1
-        ctx.table[row_num][field_num].data = rest_data + " " + ctx.table[row_num][field_num].data.strip()
+        ctx.table[row_num][field_num].data = (
+            rest_data + " " + ctx.table[row_num][field_num].data.strip()
+        )
         ctx.table.pack()
         self.merge(edit, ctx)
         sublime.status_message("Table Editor: Column splitted down")
@@ -422,6 +477,7 @@ class TableEditorJoinLines(AbstractTableCommand):
     Key: ctrl+j
     Join current row and next row into one if next row is not hline
     """
+
     def run_operation(self, ctx):
         return ctx.table_driver.editor_join_lines(ctx.table, ctx.table_pos)
 
@@ -444,29 +500,28 @@ class TableEditorCsvToTable(AbstractTableCommand):
 
             first_row = self.view.rowcol(sel.begin())[0]
 
-            pt = self.view.text_point(first_row, syntax.table_driver.get_cursor(table, tbase.TablePos(0, 0)))
+            pt = self.view.text_point(
+                first_row, syntax.table_driver.get_cursor(table, tbase.TablePos(0, 0))
+            )
             sublime.status_message("Table Editor: Table created from CSV")
             return sublime.Region(pt, pt)
 
 
 class TableEditorDisableForCurrentView(sublime_plugin.TextCommand):
-
     def run(self, args, prop):
         self.view.settings().set(prop, False)
 
 
 class TableEditorEnableForCurrentView(sublime_plugin.TextCommand):
-
     def run(self, args, prop):
         self.view.settings().set(prop, True)
 
 
 class TableEditorDisableForCurrentSyntax(sublime_plugin.TextCommand):
-
     def run(self, edit):
-        syntax = self.view.settings().get('syntax')
-        if syntax is not None:
-            m = re.search("([^/]+)[.]tmLanguage$", syntax)
+        syntax = self.view.settings().get("syntax")
+        if isinstance(syntax, str):
+            m = re.search("([^/]+)[.](?:tmLanguage|sublime-syntax)$", syntax)
             if m:
                 base_name = m.group(1) + ".sublime-settings"
                 settings = sublime.load_settings(base_name)
@@ -475,22 +530,12 @@ class TableEditorDisableForCurrentSyntax(sublime_plugin.TextCommand):
 
 
 class TableEditorEnableForCurrentSyntax(sublime_plugin.TextCommand):
-
     def run(self, edit):
-        syntax = self.view.settings().get('syntax')
-        if syntax is not None:
-            m = re.search("([^/]+)[.]tmLanguage$", syntax)
+        syntax = self.view.settings().get("syntax")
+        if isinstance(syntax, str):
+            m = re.search("([^/]+)[.](?:tmLanguage|sublime-syntax)$", syntax)
             if m:
                 base_name = m.group(1) + ".sublime-settings"
                 settings = sublime.load_settings(base_name)
                 settings.set("enable_table_editor", True)
                 sublime.save_settings(base_name)
-
-
-class TableEditorSetSyntax(sublime_plugin.TextCommand):
-
-    def run(self, edit, syntax):
-        self.view.settings().set("enable_table_editor", True)
-        self.view.settings().set("table_editor_syntax", syntax)
-        sublime.status_message("Table Editor: set syntax to '{0}'"
-                               .format(syntax))

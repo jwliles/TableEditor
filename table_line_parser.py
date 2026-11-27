@@ -21,8 +21,6 @@
 # You should have received a copy of the GNU General Public License
 # along with SublimeTableEditor.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import print_function
-from __future__ import division
 
 import re
 
@@ -33,7 +31,7 @@ class LineRegion:
         self.end = end
 
     def __repr__(self):
-        return "LineRegion(begin={0.begin}, end={0.end})".format(self)
+        return f"LineRegion(begin={self.begin}, end={self.end})"
 
     def __str__(self):
         return self.__repr__()
@@ -44,12 +42,12 @@ class LineCell:
         self.cell_region = LineRegion(left_border.end, right_border.begin)
         self.left_border = left_border
         self.right_border = right_border
-        self.text = line_text[self.cell_region.begin:self.cell_region.end]
+        self.text = line_text[self.cell_region.begin : self.cell_region.end]
         if self.right_border.begin == self.right_border.end:
-            self.right_border_text = '|'
+            self.right_border_text = "|"
         else:
-            self.right_border_text = line_text[self.right_border.begin:self.right_border.end]
-        self.left_border_text = line_text[self.left_border.begin:self.left_border.end]
+            self.right_border_text = line_text[self.right_border.begin : self.right_border.end]
+        self.left_border_text = line_text[self.left_border.begin : self.left_border.end]
 
 
 class Line:
@@ -78,7 +76,7 @@ class LineParser:
 
         mo = re.search(r"[^\s]", line_text)
         if mo:
-            line.prefix = line_text[:mo.start()]
+            line.prefix = line_text[: mo.start()]
         else:
             line.prefix = ""
 
@@ -86,7 +84,16 @@ class LineParser:
 
         last_border_end = 0
         for m in re.finditer(self.border_pattern, line_text):
-            borders.append(LineRegion(m.start(), m.end()))
+            start = m.start()
+            escape_start = start
+            while escape_start > 0 and line_text[escape_start - 1] == "\\":
+                escape_start -= 1
+            if (start - escape_start) % 2:
+                # An escaped pipe is cell text; any remaining pipes can form a border.
+                start += 1
+            if start == m.end():
+                continue
+            borders.append(LineRegion(start, m.end()))
             last_border_end = m.end()
 
         if last_border_end < len(line_text.rstrip()):
@@ -100,24 +107,3 @@ class LineParser:
                 line.cells.append(LineCell(line_text, left_border, right_border))
                 left_border = right_border
         return line
-
-
-class LineParserPlus:
-
-    def __init__(self, border_pattern):
-        self.plus_line_parser = LineParser(r"(?:[+|])")
-
-        self.plus_line_pattern = re.compile(r"^\s*[+]")
-        self.single_hline_pattern = re.compile(r'^\s*[|+]\s*-[\s|+-]+$')
-        self.double_hline_pattern = re.compile(r'^\s*[|+]\s*=[\s|+=]+$')
-
-        self.data_line_parser = LineParser(border_pattern)
-
-    def parse(self, line_text):
-        if (self.single_hline_pattern.match(line_text) or
-                self.double_hline_pattern.match(line_text) or
-                self.plus_line_pattern.match(line_text)):
-            return self.plus_line_parser.parse(line_text)
-        else:
-            return self.data_line_parser.parse(line_text)
-

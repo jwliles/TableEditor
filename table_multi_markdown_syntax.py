@@ -22,17 +22,12 @@
 # along with SublimeTableEditor.  If not, see <http://www.gnu.org/licenses/>.
 
 
-from __future__ import print_function
-from __future__ import division
-
 import math
-import re
-
 
 try:
     from . import table_base as tbase
     from . import table_line_parser as tparser
-except ValueError:
+except (ImportError, ValueError):
     import table_base as tbase
     import table_line_parser as tparser
 
@@ -42,11 +37,10 @@ def create_syntax(table_configuration=None):
 
 
 class MultiMarkdownTableSyntax(tbase.TableSyntax):
-
     def __init__(self, table_configuration):
         tbase.TableSyntax.__init__(self, "Multi Markdown", table_configuration)
 
-        self.line_parser = tparser.LineParserPlus(r"(?:(?:\|\|+)|(?:\|))")
+        self.line_parser = tparser.LineParser(r"(?:(?:\|\|+)|(?:\|))")
         self.table_parser = MultiMarkdownTableParser(self)
         self.table_driver = MultiMarkdownTableDriver(self)
 
@@ -57,17 +51,17 @@ class MultiMarkdownAlignColumn(tbase.Column):
     def __init__(self, row, data):
         tbase.Column.__init__(self, row)
         col = data.strip()
-        if col.count(':') == 2:
+        if col.count(":") == 2:
             self._align_follow = tbase.Column.ALIGN_CENTER
-        elif col[0] == ':':
+        elif col[0] == ":":
             self._align_follow = tbase.Column.ALIGN_LEFT
-        elif col[-1] == ':':
+        elif col[-1] == ":":
             self._align_follow = tbase.Column.ALIGN_RIGHT
         else:
             self._align_follow = None
 
     def min_len(self):
-        return int(math.ceil(self.total_min_len() / self.colspan))
+        return math.ceil(self.total_min_len() / self.colspan)
 
     def total_min_len(self):
         # ' :-: ' or ' :-- ' or ' --: ' or ' --- '
@@ -77,28 +71,27 @@ class MultiMarkdownAlignColumn(tbase.Column):
         total_col_len = self.col_len + sum([col.col_len for col in self.pseudo_columns])
 
         if self._align_follow == tbase.Column.ALIGN_CENTER:
-            lead = ':'
-            trail = ':'
+            lead = ":"
+            trail = ":"
         elif self._align_follow == tbase.Column.ALIGN_LEFT:
-            lead = ':'
-            trail = '-'
+            lead = ":"
+            trail = "-"
         elif self._align_follow == tbase.Column.ALIGN_RIGHT:
-            lead = '-'
-            trail = ':'
+            lead = "-"
+            trail = ":"
         else:
-            lead = '-'
-            trail = '-'
+            lead = "-"
+            trail = "-"
 
-        return ' ' + lead + '-' * (total_col_len - 4) + trail + ' '
+        return " " + lead + "-" * (total_col_len - 4) + trail + " "
 
     def align_follow(self):
         return self._align_follow
 
 
 class MultiMarkdownAlignRow(tbase.Row):
-
     def new_empty_column(self):
-        return MultiMarkdownAlignColumn(self, '-')
+        return MultiMarkdownAlignColumn(self, "-")
 
     def create_column(self, text):
         return MultiMarkdownAlignColumn(self, text)
@@ -114,7 +107,6 @@ class MultiMarkdownAlignRow(tbase.Row):
 
 
 class MultiMarkdownTableParser(tbase.BaseTableParser):
-
     def _is_multi_markdown_align_row(self, str_cols):
         return self.columns_match_regex(str_cols, MultiMarkdownAlignColumn.PATTERN)
 
@@ -133,12 +125,48 @@ class MultiMarkdownTableParser(tbase.BaseTableParser):
 
 
 class MultiMarkdownTableDriver(tbase.TableDriver):
+    def editor_set_alignment(self, table, table_pos, alignment, whole_table=False):
+        if alignment not in (None, "left", "center", "right"):
+            raise tbase.TableException("Alignment must be left, center, right, or reset")
+        if table.empty():
+            raise tbase.TableException("Place the cursor inside a table")
+
+        column_index = self.visual_to_internal_index(table, table_pos).field_num
+        separators = [row for row in table.rows if row.is_align()]
+        if not whole_table:
+            for row in separators:
+                column = row[column_index]
+                if column.pseudo() or column.colspan > 1:
+                    raise tbase.TableException("Cannot align one column of a spanning separator")
+
+        row_num = table_pos.row_num
+        if not separators:
+            separator = MultiMarkdownAlignRow(table)
+            table.rows.insert(1, separator)
+            table.pack()
+            separators = [separator]
+            if row_num >= 1:
+                row_num += 1
+
+        for row in separators:
+            columns = row.columns if whole_table else [row[column_index]]
+            for column in columns:
+                if not column.pseudo():
+                    column._align_follow = alignment
+        table.pack()
+        target = "Table" if whole_table else "Column"
+        message = (
+            f"{target} alignment reset" if alignment is None else f"{target} aligned {alignment}"
+        )
+        return message, tbase.TablePos(row_num, table_pos.field_num)
 
     def editor_insert_single_hline(self, table, table_pos):
         table.rows.insert(table_pos.row_num + 1, MultiMarkdownAlignRow(table))
         table.pack()
-        return ("Single separator row inserted",
-                tbase.TablePos(table_pos.row_num, table_pos.field_num))
+        return (
+            "Single separator row inserted",
+            tbase.TablePos(table_pos.row_num, table_pos.field_num),
+        )
 
     def editor_insert_hline_and_move(self, table, table_pos):
         table.rows.insert(table_pos.row_num + 1, MultiMarkdownAlignRow(table))
@@ -148,5 +176,4 @@ class MultiMarkdownTableDriver(tbase.TableDriver):
                 table.insert_empty_row(table_pos.row_num + 2)
         else:
             table.insert_empty_row(table_pos.row_num + 2)
-        return("Single separator row inserted",
-               tbase.TablePos(table_pos.row_num + 2, 0))
+        return ("Single separator row inserted", tbase.TablePos(table_pos.row_num + 2, 0))

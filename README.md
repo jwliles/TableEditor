@@ -1,721 +1,494 @@
 # Table Editor
 
-> [!WARNING]
-> This package is in low-maintenance mode.
-> [Its original author has abandoned it][origin]
-> and there is currently no dedicated maintainer for this fork.
-
-[origin]: https://github.com/vkocubinsky/SublimeTableEditor
-
-## Overview
-
-*Table Editor* is a package for the *Sublime Text* editor for editing text
-tables.
-*Table Editor* is has almost the same keys as Emacs-org mode table editor.
-
-*Table Editor* provides an easy way edit text tables, it allows:
-
-- navigate with tab/shift tab
-- insert/delete row
-- insert/delete column
-- auto align number cells to right, text cells to left, header cells to center
-- move column left/right
-- move row up/down
-- split long cell
-- join two rows into one
-- convert selected CSV region into table
-- direct support subset of wiki table syntax
-    - Simple
-    - EmacsOrgMode
-    - Pandoc(Grid Tables, Pipe Tables)
-    - Multi Markdown(support colspan in alpha status)
-    - reStructuredText
-    - Textile(support colspan and rowspan in alpha status)
-- auto detect table syntax by view syntax
-- switch between different table syntax on the fly
-- temporary disable/enable table editor for current view
-- customize table syntax with settings
-- support CJK : Chinese, Japanese, Korean(alpha status)
-- show demo film in scratch view
-
-## Usage
-
-### Basic editing
-
-For first time you should enable table editor with command palette:
-
-* press *ctrl+shift+p*
-* select *Table Editor: Enable for current syntax* or *Table Editor: Enable for current view* or "Table Editor: Set table syntax ... for current view"
-
-Then when *Table Editor* is enabled, type
-
-    | Name | Phone |
-    |-
-
-Then press *Tab* key, you will get pretty printed table
-
-    | Name | Phone |
-    |------|-------|
-    | _    |       |
-
-Then fill a data and press *Tab* key to navigate to next field or add new row if necessary
-
-    |    Name   |   Phone   |
-    |-----------|-----------|
-    | Anna      | 123456789 |
-    | Alexander | 987654321 |
-    | _         |           |
-
-For make table a bit faster faster type only
-
-    |Name|Phone
-
-And then click *ctrl+k,enter*.
-
-    | Name | Phone |
-    |------|-------|
-    | _    |       |
-
-*Table Editor* support double hline with character '='. Type below
-
-    | Name | Phone |
-    |=
-
-and click *tab* key
-
-    | Name | Phone |
-    |======|=======|
-    | _    |       |
-
-Then fill rows and click *ctrl+k,enter* each time when cursor in *Phone* position
-
-    |    Name   |   Phone   |
-    |===========|===========|
-    | Anna      | 123456789 |
-    |-----------|-----------|
-    | Alexander | 987654321 |
-    |-----------|-----------|
-    | _         |           |
-
-
-Additional to *tab* and *shift+tab* use *enter*  for move cursor down and insert new row if necessary.
-
-### Work with columns
-
-Let's we have a table with columns *| Name | Phone |*, and you decide insert column *| Age |* before column *| Phone |*.
-For do this set cursor position into any rows in column Phone
-
-    |    Name   |   Phone   |
-    |-----------|-----------|
-    | Anna      | 123456789 |
-    | Alexander | 987654321 |
-    |           | _         |
-
-Click *alt+shift+right*
-
-    |    Name   |   |   Phone   |
-    |-----------|---|-----------|
-    | Anna      |   | 123456789 |
-    | Alexander |   | 987654321 |
-    |           | _ |           |
-
-Fill *| Age |* column
-
-    |    Name   | Age |   Phone   |
-    |-----------|-----|-----------|
-    | Anna      |  32 | 123456789 |
-    | Alexander |  28_| 987654321 |
-    |           |     |           |
-
-Then after some thought you decide switch columns *| Age |* and *| Phone |*. For do this, you can click *alt+right* when
-cursor in the *| Age |* column or you can click *alt+left* when cursor position in the *| Phone |* column
-
-    |    Name   |   Phone   | Age |
-    |-----------|-----------|-----|
-    | Anna      | 123456789 | 32  |
-    | Alexander | 987654321 | 28_ |
-    |           |           |     |
-
-Now cursor position in the *| Age |* column, when you click *alt+shift+left*, column *| Age |* will be deleted
-
-    |    Name   |   Phone    |
-    |-----------|------------|
-    | Anna      | 123456789  |
-    | Alexander | 987654321_ |
-    |           |            |
-
-
-### Work with rows
-
-Let's we have a table
-
-    |    Name   |   Phone   | Age |
-    |-----------|-----------|-----|
-    | Anna      | 123456789 | 32_ |
-    | Alexander | 987654321 | 28  |
-    |           |           |     |
-
-For insert row bellow current cursor position click *alt+shift+down*
-
-    |    Name   |   Phone   | Age |
-    |-----------|-----------|-----|
-    |           |           | _   |
-    | Anna      | 123456789 | 32  |
-    | Alexander | 987654321 | 28  |
-    |           |           |     |
-
-For delete row click *alt+shift+up*
-
-    |    Name   |   Phone   | Age |
-    |-----------|-----------|-----|
-    | Anna      | 123456789 | 32_ |
-    | Alexander | 987654321 | 28  |
-    |           |           |     |
-
-Some time you cell value became too long as in next example column *| Position |*
-
-    |    Name   |   Phone   | Age |             Position             |
-    |-----------|-----------|-----|----------------------------------|
-    | Anna      | 123456789 |  32 | Senior Software Engineer_        |
-    | Alexander | 987654321 |  28 | Senior Software Testing Engineer |
-    |           |           |     |                                  |
-
-You like to split value of column *| Position |* into several rows.
-First let's click *ctrl+k,-* for insert hline after cursor position
-
-    |    Name   |   Phone   | Age |             Position             |
-    |-----------|-----------|-----|----------------------------------|
-    | Anna      | 123456789 |  32 | Senior Software Engineer_        |
-    |-----------|-----------|-----|----------------------------------|
-    | Alexander | 987654321 |  28 | Senior Software Testing Engineer |
-    |           |           |     |                                  |
-
-Then let's move cursor to before word *Engineer* in the first row and click *alt+enter*
-
-    |    Name   |   Phone   | Age |             Position             |
-    |-----------|-----------|-----|----------------------------------|
-    | Anna      | 123456789 |  32 | Senior Software                  |
-    |           |           |     | Engineer_                        |
-    |-----------|-----------|-----|----------------------------------|
-    | Alexander | 987654321 |  28 | Senior Software Testing Engineer |
-    |           |           |     |                                  |
-
-Move cursor before word *Software* in the first row and click *alt+enter* again
-
-    |    Name   |   Phone   | Age |             Position             |
-    |-----------|-----------|-----|----------------------------------|
-    | Anna      | 123456789 |  32 | Senior                           |
-    |           |           |     | Software Engineer_               |
-    |-----------|-----------|-----|----------------------------------|
-    | Alexander | 987654321 |  28 | Senior Software Testing Engineer |
-    |           |           |     |                                  |
-
-Move cursor to the first row after word *Senior* and click *ctrl+j*
-
-    |    Name   |   Phone   | Age |             Position             |
-    |-----------|-----------|-----|----------------------------------|
-    | Anna      | 123456789 |  32 | Senior Software Engineer_        |
-    |-----------|-----------|-----|----------------------------------|
-    | Alexander | 987654321 |  28 | Senior Software Testing Engineer |
-    |           |           |     |                                  |
-
-Let's move cursor with tab key to second row(hlines skipped automatically) and click *ctrl+k,enter*
-
-    |    Name   |   Phone   | Age |             Position             |
-    |-----------|-----------|-----|----------------------------------|
-    | Anna      | 123456789 |  32 | Senior Software Engineer         |
-    |-----------|-----------|-----|----------------------------------|
-    | Alexander | 987654321 |  28 | Senior Software Testing Engineer |
-    |-----------|-----------|-----|----------------------------------|
-    | _         |           |     |                                  |
-
-
-### Convert CSV into table
-
-Select some text with CSV data
-
-    Name,Age
-    Anna,20
-    Alexander,27
-
- and then click *ctrl+k, |* to convert CSV data into table, you will get
-
-    | Name      | Age |
-    | Anna      | 20  |
-    | Alexander | 27  |
-
-*Convert CSV into table* command automatically recognize CSV dialect, for example you can enter data separated by *tab*. If *Convert CSV into table* command can not recognize CSV dialect you will get one row table where selected line is a row in the table.
-
-
-### Temporary Enable/Disable *Table Editor* for current view
-
-Some times you might like to temporarily enable table editor and then disable it. It is useful if you edit *Python* or *Java* code and want to pretty print a table, then continue editing your code as normal.
-To do this you should:
-
-* Click *ctrl+shift+p* for show command palette
-* Select *Table Editor: Enable for current view*
-
-Then after you edit table you can disable Table Editor
-
-* Click *ctrl+shift+p* for show command palette
-* Select *Table Editor: Disable for current view*
-
-### Supported Syntaxes
-
-Table editor support next table syntax:
-
-- Simple
-- EmacsOrgMode
-- Pandoc
-- Multi Markdown
-- reStructuredText
-- Textile
-
-**Simple**
-
-    |    Name   | Age |
-    |-----------|-----|
-    | Anna      |  20 |
-    | Alexander |  27 |
-
-**EmacsOrgMode**
-
-    |    Name   | Age |
-    |-----------+-----|
-    | Anna      |  20 |
-    | Alexander |  27 |
-
-**Pandoc Grid Tables**
-
-    +-----------+-----+
-    |    Name   | Age |
-    +===========+=====+
-    | Anna      |  20 |
-    +-----------+-----+
-    | Alexander |  27 |
-    +-----------+-----+
-
-**Pandoc Pipe tables**
-
-Pandoc Pipe tables is the same as Multi Markdown, you have to switch into
-Multi Markdown if you use this table style.
-
-**Multi Markdown/Pandoc Pipe tables**
-
-Alignment:
-
-    |    Name   | Phone | Age Column |
-    | :-------- | :---: | ---------: |
-    | Anna      |   12  |         20 |
-    | Alexander |   13  |         27 |
-
-
-    | Right | Left | Default | Center |
-    | ----: | :--- | ------- | :----: |
-    |    12 | 12   |      12 |   12   |
-    |   123 | 123  |     123 |  123   |
-    |     1 | 1    |       1 |   1    |
-
-
-Colspan(alpha status):
-
-    |              |           Grouping          ||
-    | First Header | Second Header | Third Header |
-    | ------------ | :-----------: | -----------: |
-    | Content      |         *Long Cell*         ||
-    | Content      |    **Cell**   |         Cell |
-    | New section  |      More     |         Data |
-    | And more     |    And more   |              |
-    | :---------------------------------------: |||
-
-
-**RestructuredText**
-
-    |    Name   | Age |
-    +-----------+-----+
-    | Anna      |  20 |
-    | Alexander |  27 |
-
-**Textile**
-
-
-Alignment:
-
-    |_.   Name  |_. Age |_. Custom Alignment Demo |
-    | Anna      |    20 |<. left                  |
-    | Alexander |    27 |>.                 right |
-    | Misha     |    42 |=.         center        |
-    |           |       |                         |
-
-Colspan(alpha status):
-
-    |\2. spans two cols   |
-    | col 1    | col 2    |
-
-Rowspan(alpha status):
-
-    |/3. spans 3 rows | a |
-    | b               |
-    | c               |
-
-
-Compound Textile table cell specifiers:
-
-    |_\2.  spans two cols |
-    |_<. col 1 |_>. col 2 |
-
-
-Note: Formatting and work with textile tables with colspan and rowspan has alpha status.
-
-
-
-### Switch table syntax on the fly
-
-
-Table Editor syntax detected by user settings and if it is not specified recognized automatically by view syntax. But you can change table syntax on the fly with command palette:
-
-- Table Editor: Set table syntax 'Simple' for current view
-- Table Editor: Set table syntax 'EmacsOrgMode' for current view
-- Table Editor: Set table syntax 'Pandoc' for current view
-- Table Editor: Set table syntax 'MultiMarkdown' for current view
-- Table Editor: Set table syntax 'reStructuredText' for current view
-- Table Editor: Set table syntax 'Textile' for current view
-
-Above commands automatically enable table editor for current view.
-
-### CJK support
-
-Table Editor supports CJK languages. If you use CJK language you have to set
-monospaced fonts which supports CJK characters. For example next fonts work
-on my windows computer
-
-- NSimSun
-- FangSong
-- SimHei
-
-
-```javascript
-"font_face": "NSimSun",
-```
-
-
-```
-| column A | column B |     column C    |
-+----------+----------+-----------------+
-| 这家伙   | 真的     | 棒极了！        |
-| この男   | 本当に   | 素晴らしいです! |
-```
-
-Size of CJK glyph in monospaced font equals 2 normal characters.
-
-### Demo
-
-Press *ctrl+shift+p* to launch command palette and select *Table Editor: Show demo film in new scratch view*. It is integration test and demo at the same time.
-
+Use the same table format in Markdown documents, plain text files, and scratch
+buffers. Headers, text, and numbers align **left by default**.
+
+This fork focuses on keyboard editing of everyday reference tables: order logs,
+schedules, checklists, and notes that are easier to scan in columns.
+
+## Contents
+
+- [Features and scope](#features-and-scope)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Changing and resetting alignment](#changing-and-resetting-alignment)
+- [Editing rows and columns](#editing-rows-and-columns)
+- [Pipes inside cells](#pipes-inside-cells)
+- [Converting CSV](#converting-csv)
+- [Settings](#settings)
+- [Custom key bindings](#custom-key-bindings)
+- [Troubleshooting and limitations](#troubleshooting-and-limitations)
+- [Development](#development)
+- [Credits and license notices](#credits-and-license-notices)
+
+## Features and scope
+
+- Reformat a table so its columns line up in the editor.
+- Navigate cells with Tab and Shift+Tab; create new rows as you type.
+- Insert, delete, and move rows and columns.
+- Change a column's alignment or reset one column or the whole table.
+- Preserve escaped pipes such as `\|` inside cells during formatting.
+- Split cell contents into the next row, or join adjacent data rows.
+- Convert selected CSV text into a pipe table.
+- Enable editing for one buffer or for a Sublime syntax such as Markdown or Plain Text.
+
+The supported format is a pipe table with each row beginning with `|`, optionally
+preceded by indentation. A trailing pipe is recommended. The plugin uses its
+existing MultiMarkdown engine, but a document does not need a Markdown extension
+or Markdown syntax highlighting for table editing to work.
+
+Other upstream table formats and macOS key bindings have been removed. This is a
+text editor plugin: it does not provide spreadsheet formulas or Markdown previews.
 
 ## Installation
 
+Sublime runs the plugin using its embedded Python. **You do not need uv, pip, or a
+separate Python installation to use it.** Development tools are covered below.
 
-### Using Sublime Package Control
+### Install a local copy on Linux or Windows
 
-It is preferred and simplest way for most users.
+1. If you have the published Table Editor installed through Package Control,
+   remove that package first so the original and this fork do not load together.
+2. In Sublime, choose **Preferences → Browse Packages**.
+3. Create a folder named **Table Editor** inside the directory that opens.
+4. Copy this fork's files into that folder. `table_plugin.py` must be directly
+   inside `Packages/Table Editor`, not inside another nested repository folder.
+5. Restart Sublime Text.
 
-- Install Package Control http://wbond.net/sublime_packages/package_control
-- Open Package Control
-- Select *Install Package*
-- Find and select *Table Editor*
+Use the folder name **Table Editor**, including the space. The package's README
+and default-keymap menu links expect that name.
 
-### Using Git
+This installs the local fork, not the published upstream release. Installing the
+published package again through Package Control does not install your fork.
 
-If you like work with HEAD you can locate *Table Editor* in your packages directory.
+### Link a working checkout on Linux
 
-- Go to your Packages directory, you can locate to your Packages directory by using the menu item
-  *Preferences -> Browse Packages...*
-- Inside the Packages directory, clone the SublimeTableEditor repository using the command below:
+For local development, a symbolic link lets Sublime use edits from your working
+checkout. Open **Preferences → Browse Packages** first to confirm its location.
+For a standard installation using `~/.config/sublime-text/Packages`, for example:
 
-  *git clone https://github.com/vkocubinsky/SublimeTableEditor.git "Table Editor"*
+```sh
+ln -s /absolute/path/to/TableEditor \
+  "$HOME/.config/sublime-text/Packages/Table Editor"
+```
 
+Replace `/absolute/path/to/TableEditor` with your checkout path. The destination
+must not already contain another copy or link. If Browse Packages opens a
+different directory, use that directory instead.
 
-### Download Manually
+### Updating or removing the fork
 
-- Download the files using the GitHub .zip download option.
-- Unzip the files and rename the folder to *Table Editor*.
-- Copy the folder to your Sublime Text 2 Packages directory.
+For a copied installation, replace the installed files with the updated fork and
+remove files that the fork has deleted; copying over an old tree alone can leave
+obsolete plugin modules behind. For a linked checkout, changes are already in the
+linked files. Restart Sublime after updating to reload the package together.
+
+To uninstall, close Sublime and remove the **Table Editor** folder or symbolic
+link from Packages. Removing a symbolic link does not require deleting its source
+checkout. Syntax-specific settings you created are separate from the package.
+
+## Quick start
+
+### Enable table editing
+
+Open a Markdown or plain text buffer, press **Ctrl+Shift+P**, and choose:
+
+- **Table Editor: Enable for current view** to enable editing in this buffer.
+- **Table Editor: Enable for current syntax** to save the setting for that Sublime
+  syntax, including other files using it.
+
+Enable Markdown and Plain Text separately if you want both. The corresponding
+Disable commands turn the feature off. View-level overrides take precedence over
+syntax settings; enabling a syntax does not clear a buffer's explicit override.
+
+### Create a table
+
+Type a header row and leave the cursor inside it:
+
+```text
+| Day | Order | Terms | Type | Fans | Qty | Monitor | ETA | Notes |
+```
+
+Press **Alt+Shift+=**. The plugin inserts a Markdown separator below the header
+and moves to a data row.
+
+Fill in a cell and press **Tab** to continue. At the last cell of the last row,
+Tab adds another row. Use **Shift+Tab** to go back. For example, a fictional order
+log might look like this:
+
+```text
+| Day        | Order | Terms | Type | Fans | Qty | Monitor | ETA        | Notes     |
+| ---------- | ----- | ----- | ---- | ---- | --- | ------- | ---------- | --------- |
+| 2026-11-16 | 12345 | Net30 | Web  | AX10 | 12  | Sam     | 2026-11-20 | Scheduled |
+| 2026-11-17 | 12346 | COD   | Web  | BX20 | 4   | Lee     | Pending    | Follow up |
+```
+
+Press **Alt+Shift+P** whenever you want to reformat the current table without
+changing its alignment choices. Navigation and editing commands also reformat it;
+this is not an automatic format-on-save feature.
+
+Leave a blank line between separate tables. The plugin treats consecutive rows
+beginning with `|` as one table, even in a plain text buffer.
+
+## Keyboard shortcuts
+
+Linux and Windows ship with the same bindings. Directional structural commands
+use the arrow keys; directional cell-copy commands use Vim's H/J/K/L layout.
+
+| Keys                     | Action                                                        |
+| ------------------------ | ------------------------------------------------------------- |
+| Tab                      | Next cell; add a row when needed                              |
+| Shift+Tab                | Previous cell                                                 |
+| Enter                    | Move down in the same column; add a row when needed           |
+| Alt+Shift+I              | Select the current cell's logical contents                    |
+| Alt+Shift+H / J / K / L  | Copy the current cell left/down/up/right and follow the copy  |
+| Alt+Arrow                | Move the current row or column in that direction              |
+| Alt+Shift+Arrow          | Insert a blank row or column there; keep the current position |
+| Ctrl+Alt+Arrow           | Delete the adjacent row or column in that direction           |
+| Ctrl+Alt+Shift+Arrow     | Duplicate the current row or column there; keep position      |
+| Alt+Shift+P              | Reformat the current table                                    |
+| Alt+< / Alt+\| / Alt+>   | Align current column left/center/right                        |
+| Ctrl+Alt+Backspace       | Reset current column alignment                                |
+| Ctrl+Alt+Shift+Backspace | Reset the whole table's alignment                             |
+| Alt+Shift+-              | Insert a Markdown separator below current row                 |
+| Alt+Shift+=              | Insert a separator and move into the row below it             |
+| Alt+Enter                | Move the rest of the cell into the next row                   |
+| Ctrl+J                   | Join current and next data rows                               |
+| Alt+Shift+M              | Convert selected CSV text to a table                          |
+
+The three alignment shortcuts are physically **Alt+Shift+,**,
+**Alt+Shift+\\**, and **Alt+Shift+.** on a typical US QWERTY keyboard.
+
+The default table shortcuts require table editing to be enabled and the cursor
+to follow the opening pipe on the row. Enter, split, move, and several other
+bindings also expect a pipe later on the line. Keep trailing pipes when editing
+existing tables. CSV conversion instead requires a selection and table editing
+to be enabled.
+
+Operating systems, desktop environments, and other packages can intercept these
+keys. See [Custom key bindings](#custom-key-bindings) to choose alternatives.
+
+## Changing and resetting alignment
+
+### Use the plugin commands
+
+Place the cursor in any cell of the column you want to change. Use a shortcut
+above, or open **Ctrl+Shift+P** and select:
+
+- **Table Editor: Align current column left**
+- **Table Editor: Align current column center**
+- **Table Editor: Align current column right**
+- **Table Editor: Reset current column alignment**
+- **Table Editor: Reset table alignment**
+
+The commands change the Markdown separator markers and reformat immediately.
+They preserve cell contents and keep the cursor in the corresponding cell.
+If there is no separator, the command inserts one after the first row.
+If a table contains multiple separator rows, the column command updates that
+column in each separator; table reset updates all of them.
+
+**Reformat** and **reset** do different jobs. Alt+Shift+P adjusts spacing while
+retaining existing alignment markers. Reset removes explicit alignment markers
+from the selected column or the whole table.
+
+### Defaults and explicit alignment
+
+Headers, text, and numbers are left aligned by default. The separator can store
+an explicit column alignment:
+
+| Marker  | Meaning                          |
+| ------- | -------------------------------- |
+| `---`   | Use configured default alignment |
+| `:---`  | Explicitly left align            |
+| `:---:` | Explicitly center                |
+| `---:`  | Explicitly right align           |
+
+For example:
+
+```text
+| Order | Status | Qty |
+| :---- | :----: | --: |
+| 12345 | Ready  |  12 |
+```
+
+You do not have to edit those markers yourself; the alignment commands do it.
+The markers stay in the file, so the choice survives reopening it.
+
+Reset returns to the configured defaults, rather than forcing left alignment
+against all settings. If you previously enabled automatic numeric alignment,
+numbers may align right after a reset. If you enabled header detection, detected
+headers are centered. Disable those settings to restore the fork's all-left
+behavior. Explicit column markers control data alignment; the optional legacy
+header-centering setting handles headers separately.
+
+### Individual cells
+
+There is no per-cell alignment override. Alignment commands apply to a column.
+Manual padding is normalized by formatting and is not a persistent cell override.
+
+## Editing rows and columns
+
+Place the cursor in the row or column you want to operate on. Arrow direction is
+literal: **Alt+Shift+Right** inserts a blank column to the right, while
+**Alt+Shift+Down** inserts a blank row below. Insertion and duplication keep the
+cursor on the original row or column, so repeating the shortcut adds another
+item beside the original. Move commands follow the moved row or column. Column
+operations apply across the table, keeping each row's values together.
+
+The H/J/K/L copy commands copy the entire logical cell, including escaped pipes,
+then move the cursor into the destination. Repeating a copy command propagates a
+value through adjacent cells. Copying across a separator or table edge is
+rejected. **Alt+Shift+I** selects only the logical cell contents, excluding the
+table's structural pipes and formatting padding.
+
+Tab and Shift+Tab skip separator rows. Enter moves down within the same column;
+at a line boundary where its table binding does not apply, it retains Sublime's
+normal behavior. Row moves operate on physical rows, so take care around header
+and separator rows.
+
+**Alt+Enter** moves text from the cursor to the end of the cell into the same
+column of the next row. It creates a row when needed, or prepends the text to an
+existing cell there. **Ctrl+J** joins corresponding cells of two adjacent data
+rows with spaces and removes the second row. Joining separator rows or rows with
+column spans is not supported.
+
+Use Sublime's normal **Ctrl+Z** to undo an unwanted edit.
+
+## Pipes inside cells
+
+Escape a literal pipe with a backslash so formatting treats it as cell contents:
+
+```text
+| Keys        | Action                 |
+| ----------- | ---------------------- |
+| Alt+Shift+M | Convert CSV to a table |
+```
+
+The escape is preserved in the file. Formatting and cell navigation distinguish
+escaped pipes from column borders. An odd number of backslashes immediately
+before a pipe escapes it; an even number leaves it as a delimiter.
+
+A bare pipe is a delimiter, including inside inline code. Escape literal pipes
+inside code spans too. The plugin does not use Markdown syntax highlighting to
+determine cell boundaries.
+
+## Converting CSV
+
+1. Enable table editing for the buffer.
+2. Select the CSV text, including its header if it has one.
+3. Press **Alt+Shift+M**.
+4. To add a Markdown header separator, place the cursor in the first row and
+   press **Alt+Shift+-**.
+
+For example, this input:
+
+```csv
+Order,Qty,Status
+12345,12,Scheduled
+12346,4,Pending
+```
+
+becomes a pipe table. Conversion does not automatically add a header separator.
+The converter attempts to detect the CSV dialect. If detection or parsing fails,
+it falls back to one column containing the input lines; inspect the result before
+continuing. Literal pipes in imported values should be escaped before subsequent
+table editing.
 
 ## Settings
 
-You can customize *Table Editor* by changing settings in the settings file (see http://docs.sublimetext.info/en/latest/customization/settings.html).
+For persistent settings scoped to a file type, open a file of that type and use
+**Preferences → Settings – Syntax Specific**. Merge the settings you want into
+the existing JSON object. For Markdown and plain text buffers with the fork's
+default alignment behavior:
 
-For apply changes for all files you can open user settings with menu "Preferences -> Settings - User". For apply changes for specific syntax you can open syntax settings with menu "Preferences -> Settings - More -> Syntax Specific - User".
-
-### Enable Table Editor
-
-By default *Table Editor* is disabled. For enable *Table Editor* you have to set
-
-```javascript
-{
-    "enable_table_editor": true
-}
-```
-
-Usually you will enable *Table Editor* for specific syntax.
-You can do this very easy if launch command palette by *ctrl+shift+p* and select
-*Table Editor: Enable for current syntax*.
-
-
-### Set Table Syntax
-
-You can control table syntax with settings
-
-```javascript
-{
-    // Set table syntax for Table Editor.
-    // Valid options are: "Simple", "EmacsOrgMode", "Pandoc", "MultiMarkdown",
-    //                    "reStructuredText", "Textile"
-    "table_editor_syntax": "Simple"
-}
-```
-
-By default TableEditor auto detects table syntax by view syntax with next rules:
-
-- Markdown, MultiMarkdown -> MultiMarkdown
-- reStructuredText -> reStructuredText
-- Textile -> Textile
-- Other -> Simple
-
-
-### Override Table Border For Simple Syntax
-
-You can override table border style for Simple Syntax. Table editor supports next table border styles:
-
-* simple: *|---|---|*
-* emacs: org mode *|---+---|*
-* grid: *+---+---+*
-
-```javascript
-{
-    // Override border style for Table Editor
-    // Valid options are: "simple", "grid", "emacs"
-    "table_editor_border_style": "simple"
-}
-```
-
-### Override custom column alignment for Simple Syntax
-
-This settings by default is enabled, but you can disable  it
-
-```javascript
-{
-    // If table_editor_custom_column_alignment is true, supports '<', '>', '#' column alignment
-    "table_editor_custom_column_alignment": false
-}
-```
-
-With this feature you can explicit set justification with format characters
-
-* '<' - left
-* '>' - right
-* '#' - center
-
-as in next example
-
-    | column 1 | column 2 | column 3 |
-    | <<<<<<<< | >>>>>>>> | ######## |
-    |----------|----------|----------|
-    | 1        |    row 1 |    c1    |
-    | 2        |    row 2 |    c2    |
-    | 3        |    row 3 |    c3    |
-
-
-
-### Auto align number column to right
-
-By default a number column aligns to right, if you do not like this you can disable it
-
-
-```javascript
-{
-
-    "table_editor_align_number_right": false
-}
-```
-
-Also you can temporary switch this setting with command palette:
-
-* Table Editor: Enable 'align_number_right' for current view
-* Table Editor: Disable 'align_number_right' for current view
-
-
-### Detect header column to center
-
-By default a header column aligns to center, if you do not like this you can disable it
-
-```javascript
-{
-
-    "table_editor_detect_header": false
-}
-```
-
-Also you can temporary switch this setting with command palette :
-
-* Table Editor: Enable 'detect_header' for current view
-* Table Editor: Disable 'detect_header' for current view
-
-### Keep space left
-
-Some time you do not like remove leading space from a data in a column, as in next
-example
-
-
-    | Unordered  List |   Order List  |
-    |-----------------|---------------|
-    | - item 1        | # item 1      |
-    |   - subitem 1   |   # subitem 1 |
-    |   - subitem 2   | # item 2      |
-    | - item 2        |   # subitem 2 |
-    |                 |               |
-
-
-```javascript
-{
-    "table_editor_keep_space_left": true
-}
-```
-
-Also you can temporary switch this setting with command palette:
-
-* Table Editor: Enable 'keep_space_left' for current view
-* Table Editor: Disable 'keep_space_left' for current view
-
-
-### Intelligent Formating
-
-Intelligent Formatting is an configuration option for table editor.
-Currently this option have effect only for textiles and multimarkdown tables.
-It is true by default for textile syntax. You can disable it if you want
 ```json
 {
-    "table_editor_intelligent_formatting":false
+    "enable_table_editor": true,
+    "table_editor_align_number_right": false,
+    "table_editor_detect_header": false,
+    "table_editor_keep_space_left": false,
+    "table_editor_intelligent_formatting": true
 }
 ```
 
-Let you have a table
+Only `enable_table_editor` needs to be set to enable editing; the other values
+above are already the plugin's defaults. Putting `enable_table_editor` in global
+user settings enables the table shortcuts across syntaxes instead of limiting
+them to Markdown or Plain Text.
 
-    |_. Attribute Name |_. Required |_. Value Type |
-    |                  |            |              |
+| Setting                               | Default                             | Effect                                                                   |
+| ------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------ |
+| `enable_table_editor`                 | Off unless enabled in your settings | Activates the default table key bindings                                 |
+| `table_editor_align_number_right`     | `false`                             | Automatically right aligns numeric columns without explicit alignment    |
+| `table_editor_detect_header`          | `false`                             | Detects rows above the first separator as headers and centers them       |
+| `table_editor_keep_space_left`        | `false`                             | Preserves extra leading cell whitespace instead of trimming it           |
+| `table_editor_intelligent_formatting` | `true`                              | Retains legacy cleanup of redundant trailing cells in some spanning rows |
 
-and want a row spanning all 3 columns
+### Automatic numeric alignment
 
-    |_. Attribute Name |_. Required |_. Value Type |
-    | \3. All Events                 |            |              |
+When enabled, numeric columns without explicit alignment are right aligned.
+This is useful for comparing quantities; it is often less useful for identifiers
+such as order numbers. This fork leaves it off. Explicit left, center, or right
+alignment takes precedence over numeric detection for data cells.
 
-after click tab table editor will format table as
+### View controls and persistence
 
-    |_. Attribute Name |_. Required |_. Value Type |
-    |\3. All Events                                |
+The command palette provides Enable and Disable commands for the current view's
+`keep_space_left`, `detect_header`, and `align_number_right` options. These take
+effect on the next formatting or editing operation. They are buffer overrides;
+use syntax-specific settings for persistent defaults.
 
-Probably it is expected result and this result of Table Editor with
-"table_editor_intelligent_formatting":true.
+**Disable for current syntax** removes the syntax-level enable setting. It does
+not clear view overrides or an enable setting inherited from global preferences.
+Use **Disable for current view** to turn the shortcuts off in that buffer.
 
-But probably you expected
+Legacy `table_editor_syntax`, `table_editor_style`,
+`table_editor_border_style`, and `table_editor_custom_column_alignment` settings
+no longer select or configure another table format. Remove obsolete entries from
+older configurations to avoid confusion.
 
-    |_. Attribute Name |_. Required |_. Value Type |   |   |
-    |\3. All Events                                |   |   |
+## Custom key bindings
 
-and this result of Table Editor with
-"table_editor_intelligent_formatting":false.
+Choose **Preferences → Key Bindings** and add overrides inside the existing user
+bindings array. This example assigns explicit left alignment to **Ctrl+Alt+L**:
 
-## Keybinding
+```json
+[
+    {
+        "keys": ["ctrl+alt+l"],
+        "command": "table_editor_set_alignment",
+        "args": {"alignment": "left"},
+        "context": [
+            {"key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true},
+            {"key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true}
+        ]
+    }
+]
+```
 
-**ctrl+shift+a**
+For `table_editor_set_alignment`, the `alignment` argument accepts `"left"`,
+`"center"`, `"right"`, or `null` for reset. Add `"whole_table": true` with
+`"alignment": null` to reset all columns.
 
-        Re-align the table without change the current table field. Move cursor to begin of the current table field.
+The installed defaults are available under **Preferences → Package Settings →
+Table Editor → Key Bindings – Default**, or in this repository:
 
-**tab**
+- [Linux key bindings](<Default (Linux).sublime-keymap>)
+- [Windows key bindings](<Default (Windows).sublime-keymap>)
+- [Command palette entries](Default.sublime-commands)
 
-        Re-align the table, move to the next field. Creates a new row if necessary.
+## Troubleshooting and limitations
 
-**shift+tab**
+### Commands are missing
 
-        Re-align, move to previous field.
+Check that `table_plugin.py` is directly inside `Packages/Table Editor`, restart
+Sublime, and look for errors under **View → Show Console**. Confirm that you
+installed this fork rather than the published upstream package.
 
-**enter**
+### Tab inserts whitespace or a shortcut does nothing
 
-        Re-align the table and move down to next row. Creates a new row if necessary.
-        At the beginning or end of a line, enter still does new line.
+Enable table editing for the current view. Put the cursor after the opening `|`
+and, for commands that expect it, before the trailing `|`. Check for conflicts
+with user key bindings, other packages, or desktop shortcuts. Alignment palette
+commands are enabled only when every selection begins on a pipe-table row.
 
-**alt+left**
+### Reset still leaves some text centered or right aligned
 
-        Move the current column left.
+Disable `detect_header` and `align_number_right` for the view, or set their
+syntax-specific defaults to `false`. Reset removes explicit column markers;
+it does not disable those separate options.
 
-**alt+right**
+### Formatting creates extra columns
 
-        Move the current column right.
+Check for unescaped pipes inside cell values. Write `\|` for literal pipes.
+If an older version already split your data into extra columns, updating the
+plugin does not reconstruct the original cells; undo or restore the original
+text, then reformat with the fix installed.
 
-**alt+shift+left**
+### Indentation, long rows, and Markdown structure
 
-        Kill the current column.
+The table's initial indentation is retained. Use a monospaced font to view aligned
+source columns. For wide order logs, disabling word wrap in Sublime can make the
+source easier to scan without changing the table itself.
 
-**alt+shift+right**
+Recognition is based on contiguous pipe-prefixed lines, not a full Markdown
+parser. Tables without leading pipes and tables prefixed with blockquote markers
+are not recognized as normal table blocks. The plugin also operates on pipe
+rows inside fenced code blocks if table editing is enabled there. Blank lines
+separate table blocks.
 
-        Insert a new column to the left of the cursor position.
+MultiMarkdown column spans using repeated pipes are experimental and are not
+portable to every Markdown viewer. Some column operations reject spans; aligning
+one column of a spanning separator is rejected, though whole-table reset is
+supported. Prefer ordinary one-cell-per-column tables for predictable editing.
 
-**alt+shift+up**
+Escaped pipes are covered by formatter and navigation tests. The legacy
+**Alt+Enter** split operation searches for the next literal pipe independently,
+so avoid splitting across escaped pipes. Complex CSV fields and combinations of
+spans, Unicode display widths, and multiple cursors need care and in-editor
+verification.
 
-        Kill the current row or horizontal line.
+### Updating from the original plugin
 
-**alt+shift+down**
+There is one table engine in this fork. Simple, EmacsOrgMode, Pandoc grid,
+reStructuredText, and Textile format selection commands are gone, as are grid
+border shortcuts, double-line separators, and macOS bindings. Left alignment is
+the default, including for numbers and headers. Old upstream release notes in
+[messages](messages/) are historical and may describe removed behavior.
 
-        Insert a new row above the current row.
+## Development
 
-**alt+up**
+### Environment and checks
 
-        Move current row up
+The development environment uses **Python 3.14** and **uv**. The project is not
+built or installed as a Python distribution; Sublime loads its package files.
+Ruff targets Python 3.8-compatible syntax for the plugin's embedded runtime.
 
-**alt+down**
+From the repository root:
 
-        Move current row down
+```sh
+uv sync
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check
+uv run python -m unittest table_lib_test table_plugin_unit_test
+```
 
-**ctrl+k, -**
+To apply Python formatting, run `uv run ruff format .`.
+The unit tests exercise formatting, escaped pipes, navigation, alignment changes,
+resets, settings, and command wiring with a simulated Sublime API. They do not
+replace testing the package in Sublime on Linux and Windows.
 
-        Insert single horizontal line below current row.
-        Doesn't make sense and doesn't supported for Textile syntax
+### In-editor demo and verification
 
-**ctrl+k, =**
+Run **Table Editor: Show demo film in new scratch view** from the command palette
+to run the retained Markdown integration demo. It exercises experimental column
+spans and explicitly enables legacy header and numeric alignment in its scratch
+buffer; its appearance does not represent the fork's all-left defaults.
 
-        Insert double horizontal line below current row.
-        Doesn't make sense and doesn't supported for Textile syntaxes
+For a manual smoke test, create a table in both a Markdown and a Plain Text
+buffer. Check navigation, row and column edits, each alignment shortcut, reset,
+CSV conversion, and a cell containing `\|`. Confirm that shortcuts do not take
+over ordinary editing outside tables.
 
+### Source map
 
-**ctrl+k, enter**
+| File                                                             | Responsibility                                                     |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [table_plugin.py](table_plugin.py)                               | Sublime commands, buffer edits, selections, and view settings      |
+| [table_lib.py](table_lib.py)                                     | Markdown engine factory                                            |
+| [table_base.py](table_base.py)                                   | Table model, formatting, navigation, and shared editing operations |
+| [table_line_parser.py](table_line_parser.py)                     | Cell boundaries, escapes, and cursor field lookup                  |
+| [table_multi_markdown_syntax.py](table_multi_markdown_syntax.py) | Markdown separator rows, alignment, and spans                      |
+| [widechar_support.py](widechar_support.py)                       | Character width helpers                                            |
+| [table_lib_test.py](table_lib_test.py)                           | Parser, formatter, and table operation tests                       |
+| [table_plugin_unit_test.py](table_plugin_unit_test.py)           | Tests using a simulated Sublime API                                |
+| [table_plugin_test.py](table_plugin_test.py)                     | In-editor Markdown demo and integration runner                     |
 
-        Insert a horizontal line below current row, and move the cursor into the row below that line.
-        Doesn't make sense and doesn't supported for Textile syntaxes
+## License notices
 
-
-**ctrl+k, |**
-
-        Convert selected CSV region into table
-
-**alt+enter**
-
-        Split rest of cell down from current cursor position,
-        insert new line bellow if current row is last row in the table or if next line is hline
-
- **ctrl+j**
-
-        Join current row and next row into one if next row is not hline
-
-
-## License
-
-Package is distributed by Apache 2.0 License
-
-## Testing
-
-Test environment
-
-- Ubuntu 12.04 64bit on VirtualBox
-- Windows 7 64bit
-- OS X 10.8.4
+The repository contains conflicting inherited license notices:
+[COPYING](COPYING) states Apache License 2.0, while the Python source headers
+state GNU GPL version 3 or later. This README records that discrepancy and does
+not replace or resolve either notice.

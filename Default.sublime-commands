@@ -1,4 +1,19 @@
 [
+    { "caption": "Table Editor: Align current column left",
+      "command": "table_editor_set_alignment", "args": {"alignment": "left"} },
+
+    { "caption": "Table Editor: Align current column center",
+      "command": "table_editor_set_alignment", "args": {"alignment": "center"} },
+
+    { "caption": "Table Editor: Align current column right",
+      "command": "table_editor_set_alignment", "args": {"alignment": "right"} },
+
+    { "caption": "Table Editor: Reset current column alignment",
+      "command": "table_editor_set_alignment", "args": {"alignment": null} },
+
+    { "caption": "Table Editor: Reset table alignment",
+      "command": "table_editor_set_alignment", "args": {"alignment": null, "whole_table": true} },
+
     { "caption": "Table Editor: Enable for current view", 
       "command": "table_editor_enable_for_current_view", "args": {"prop": "enable_table_editor"} },
 
@@ -39,23 +54,5 @@
       "command": "table_editor_disable_for_current_syntax"},
 
     { "caption": "Table Editor: Show demo film in new scratch view", 
-      "command": "table_editor_film" },
-
-    { "caption": "Table Editor: Set table syntax 'Simple' for current view", 
-      "command": "table_editor_set_syntax", "args": {"syntax": "Simple"} },
-
-    { "caption": "Table Editor: Set table syntax 'EmacsOrgMode' for current view", 
-      "command": "table_editor_set_syntax", "args": {"syntax": "EmacsOrgMode"} },
-
-    { "caption": "Table Editor: Set table syntax 'Pandoc' for current view", 
-      "command": "table_editor_set_syntax", "args": {"syntax": "Pandoc"} },
-
-    { "caption": "Table Editor: Set table syntax 'MultiMarkdown' for current view", 
-      "command": "table_editor_set_syntax", "args": {"syntax": "MultiMarkdown"} },
-
-    { "caption": "Table Editor: Set table syntax 'reStructuredText' for current view", 
-      "command": "table_editor_set_syntax", "args": {"syntax": "reStructuredText"} },
-
-    { "caption": "Table Editor: Set table syntax 'Textile' for current view", 
-      "command": "table_editor_set_syntax", "args": {"syntax": "Textile"} }
+      "command": "table_editor_film" }
 ]
