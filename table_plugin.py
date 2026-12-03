@@ -252,10 +252,12 @@ class TableEditorSetAlignmentCommand(AbstractTableCommand):
 MOTION_DIRECTIONS = {"h": "left", "j": "down", "k": "up", "l": "right"}
 
 
-def motion_target(ahead, current_empty, count):
+def motion_target(ahead, current_empty, mode, count):
     """Return the index in the nonempty list of cells ahead."""
-    if count is not None:
-        return min(count, len(ahead)) - 1
+    if mode == "edge":
+        return len(ahead) - 1
+    if mode == "relative":
+        return min(count or 1, len(ahead)) - 1
     if current_empty and not ahead[0].strip():
         return next((i - 1 for i, value in enumerate(ahead) if value.strip()), len(ahead) - 1)
     return next((i for i, value in enumerate(ahead) if not value.strip()), len(ahead) - 1)
@@ -281,16 +283,39 @@ def read_table_motion(view, digit, command, args):
     panel.sel().add(sublime.Region(len(digit)))
 
 
-class TableEditorJumpCommand(AbstractTableCommand):
+class TableEditorJumpCommand(sublime_plugin.TextCommand):
     def run(self, edit, direction=None, count=None, digit=None):
         if digit is not None:
-            read_table_motion(self.view, digit, "table_editor_jump", {})
-            return
-        self.direction = direction
-        self.count = count
-        super().run(edit)
+            self.view.run_command("table_editor_prepare_jump", {"digit": digit})
+        else:
+            mode = "blank" if count is None else "relative"
+            self.view.run_command(
+                "table_editor_table_jump", {"direction": direction, "mode": mode, "count": count}
+            )
 
-    def run_one_sel(self, edit, sel):
+
+class TableEditorPrepareJumpCommand(sublime_plugin.TextCommand):
+    def run(self, edit, digit):
+        read_table_motion(self.view, digit, "table_editor_table_jump", {})
+
+
+class TableEditorTableJumpCommand(AbstractTableCommand):
+    def run(self, edit, direction, mode="relative", count=None):
+        if (
+            direction not in MOTION_DIRECTIONS.values()
+            or mode not in ("relative", "edge", "blank")
+            or (count is not None and (mode != "relative" or type(count) is not int or count < 1))
+        ):
+            sublime.status_message("Table Editor: invalid jump arguments")
+            return
+
+        destinations = [self.resolve(sel, direction, mode, count) for sel in self.view.sel()]
+        self.view.sel().clear()
+        for destination in destinations:
+            self.view.sel().add(destination)
+            self.view.show(destination, False)
+
+    def resolve(self, sel, direction, mode, count):
         if not self.view.substr(self.view.line(sel.begin())).lstrip().startswith("|"):
             return sel
         ctx = self.create_context(sel)
@@ -303,30 +328,28 @@ class TableEditorJumpCommand(AbstractTableCommand):
             return start, line.cells
 
         start, cells = row_cells(row)
-        current_empty = (
-            ctx.table[row].is_data()
-            and bool(cells)
-            and not cells[min(column, len(cells) - 1)].text.strip()
-        )
-        if self.direction in ("up", "down"):
+        if ctx.table[row].is_data() and cells:
+            column = min(column, len(cells) - 1)
+        current_empty = ctx.table[row].is_data() and bool(cells) and not cells[column].text.strip()
+        if direction in ("up", "down"):
             indices = (
-                range(row - 1, -1, -1) if self.direction == "up" else range(row + 1, len(ctx.table))
+                range(row - 1, -1, -1) if direction == "up" else range(row + 1, len(ctx.table))
             )
             ahead = []
             for index in indices:
                 if ctx.table[index].is_data():
                     offset, fields = row_cells(index)
-                    if fields:
-                        ahead.append((offset, fields[min(column, len(fields) - 1)]))
-        elif ctx.table[row].is_data() and self.direction in ("left", "right"):
-            fields = cells[:column][::-1] if self.direction == "left" else cells[column + 1 :]
+                    if column < len(fields):
+                        ahead.append((offset, fields[column]))
+        elif ctx.table[row].is_data() and direction in ("left", "right"):
+            fields = cells[:column][::-1] if direction == "left" else cells[column + 1 :]
             ahead = [(start, cell) for cell in fields]
         else:
             return sel
 
         if not ahead:
             return sel
-        target = motion_target([cell.text for _, cell in ahead], current_empty, self.count)
+        target = motion_target([cell.text for _, cell in ahead], current_empty, mode, count)
         offset, cell = ahead[target]
         padding = (
             len(cell.text) - len(cell.text.lstrip())
@@ -369,24 +392,34 @@ class TableEditorNextRow(AbstractTableCommand):
         return ctx.table_driver.editor_next_row(ctx.table, ctx.table_pos)
 
 
-class TableEditorMoveColumnLeft(AbstractTableCommand):
-    """
-    Key: alt+left
-    Move the current column left.
-    """
+class TableEditorTableMoveCommand(AbstractTableCommand):
+    def run(self, edit, direction):
+        if direction not in MOTION_DIRECTIONS.values():
+            sublime.status_message("Table Editor: invalid move direction")
+            return
+
+        self.direction = direction
+        super().run(edit)
 
     def run_operation(self, ctx):
-        return ctx.table_driver.editor_move_column_left(ctx.table, ctx.table_pos)
+        driver = ctx.table_driver
+        operation = {
+            "left": driver.editor_move_column_left,
+            "right": driver.editor_move_column_right,
+            "up": driver.editor_move_row_up,
+            "down": driver.editor_move_row_down,
+        }[self.direction]
+        return operation(ctx.table, ctx.table_pos)
 
 
-class TableEditorMoveColumnRight(AbstractTableCommand):
-    """
-    Key: alt+right
-    Move the current column right.
-    """
+class TableEditorMoveColumnLeft(sublime_plugin.TextCommand):
+    def run(self, edit):
+        self.view.run_command("table_editor_table_move", {"direction": "left"})
 
-    def run_operation(self, ctx):
-        return ctx.table_driver.editor_move_column_right(ctx.table, ctx.table_pos)
+
+class TableEditorMoveColumnRight(sublime_plugin.TextCommand):
+    def run(self, edit):
+        self.view.run_command("table_editor_table_move", {"direction": "right"})
 
 
 class TableEditorDeleteColumn(AbstractTableCommand):
@@ -429,10 +462,19 @@ class TableEditorInsertRow(AbstractTableCommand):
         return ctx.table_driver.editor_insert_row(ctx.table, ctx.table_pos)
 
 
-class TableEditorCopyCellCommand(AbstractTableCommand):
-    repeat_command = "table_editor_copy_cell"
-
+class TableEditorCopyCellCommand(sublime_plugin.TextCommand):
     def run(self, edit, direction=None):
+        self.view.run_command("table_editor_table_push", {"direction": direction})
+
+
+class TableEditorTablePushCommand(AbstractTableCommand):
+    repeat_command = "table_editor_table_push"
+
+    def run(self, edit, direction):
+        if direction not in MOTION_DIRECTIONS.values():
+            sublime.status_message("Table Editor: invalid push direction")
+            return
+
         self.direction = direction
         super().run(edit, direction=direction)
 
@@ -440,10 +482,34 @@ class TableEditorCopyCellCommand(AbstractTableCommand):
         return ctx.table_driver.editor_copy_cell(ctx.table, ctx.table_pos, self.direction)
 
 
-class TableEditorInsertAdjacentCommand(AbstractTableCommand):
-    repeat_command = "table_editor_insert_adjacent"
+class TableEditorTablePullCommand(AbstractTableCommand):
+    repeat_command = "table_editor_table_pull"
 
+    def run(self, edit, direction):
+        if direction not in MOTION_DIRECTIONS.values():
+            sublime.status_message("Table Editor: invalid pull direction")
+            return
+
+        self.direction = direction
+        super().run(edit, direction=direction)
+
+    def run_operation(self, ctx):
+        return ctx.table_driver.editor_pull_cell(ctx.table, ctx.table_pos, self.direction)
+
+
+class TableEditorInsertAdjacentCommand(sublime_plugin.TextCommand):
     def run(self, edit, direction=None):
+        self.view.run_command("table_editor_table_insert", {"direction": direction})
+
+
+class TableEditorTableInsertCommand(AbstractTableCommand):
+    repeat_command = "table_editor_table_insert"
+
+    def run(self, edit, direction):
+        if direction not in MOTION_DIRECTIONS.values():
+            sublime.status_message("Table Editor: invalid insert direction")
+            return
+
         self.direction = direction
         super().run(edit, direction=direction)
 
@@ -451,8 +517,17 @@ class TableEditorInsertAdjacentCommand(AbstractTableCommand):
         return ctx.table_driver.editor_insert_adjacent(ctx.table, ctx.table_pos, self.direction)
 
 
-class TableEditorDeleteAdjacentCommand(AbstractTableCommand):
+class TableEditorDeleteAdjacentCommand(sublime_plugin.TextCommand):
     def run(self, edit, direction=None):
+        self.view.run_command("table_editor_table_delete", {"direction": direction})
+
+
+class TableEditorTableDeleteCommand(AbstractTableCommand):
+    def run(self, edit, direction):
+        if direction not in MOTION_DIRECTIONS.values():
+            sublime.status_message("Table Editor: invalid delete direction")
+            return
+
         self.direction = direction
         super().run(edit)
 
@@ -460,10 +535,19 @@ class TableEditorDeleteAdjacentCommand(AbstractTableCommand):
         return ctx.table_driver.editor_delete_adjacent(ctx.table, ctx.table_pos, self.direction)
 
 
-class TableEditorDuplicateAdjacentCommand(AbstractTableCommand):
-    repeat_command = "table_editor_duplicate_adjacent"
-
+class TableEditorDuplicateAdjacentCommand(sublime_plugin.TextCommand):
     def run(self, edit, direction=None):
+        self.view.run_command("table_editor_table_duplicate", {"direction": direction})
+
+
+class TableEditorTableDuplicateCommand(AbstractTableCommand):
+    repeat_command = "table_editor_table_duplicate"
+
+    def run(self, edit, direction):
+        if direction not in MOTION_DIRECTIONS.values():
+            sublime.status_message("Table Editor: invalid duplicate direction")
+            return
+
         self.direction = direction
         super().run(edit, direction=direction)
 
@@ -471,18 +555,25 @@ class TableEditorDuplicateAdjacentCommand(AbstractTableCommand):
         return ctx.table_driver.editor_duplicate_adjacent(ctx.table, ctx.table_pos, self.direction)
 
 
-class TableEditorSelectCellContentsCommand(AbstractTableCommand):
-    def run_one_sel(self, edit, sel):
-        ctx = self.create_context(sel)
-        if ctx.table[ctx.row_num].is_separator():
-            sublime.status_message("Table Editor: Cannot select a separator cell")
-            return sel
+class TableEditorSelectCellContentsCommand(sublime_plugin.TextCommand):
+    def run(self, edit):
+        self.view.run_command("table_editor_table_select", {"scope": "cell"})
 
-        row = self.view.line(sel.begin())
-        line = ctx.syntax.line_parser.parse(self.view.substr(row))
+
+class TableEditorCellContents(AbstractTableCommand):
+    def resolve_cell_contents(self, selection):
+        row = self.view.line(selection.begin())
+        text = self.view.substr(row)
+        if not text.lstrip().startswith("|"):
+            return None
+
+        ctx = self.create_context(selection)
+        if ctx.table[ctx.row_num].is_separator():
+            return None
+
+        line = ctx.syntax.line_parser.parse(text)
         if not 0 <= ctx.visual_field_num < len(line.cells):
-            sublime.status_message("Table Editor: Cell content was not found")
-            return sel
+            return None
 
         cell = line.cells[ctx.visual_field_num]
         text = cell.text
@@ -490,30 +581,45 @@ class TableEditorSelectCellContentsCommand(AbstractTableCommand):
         trailing = len(text) - len(text.rstrip())
         begin = row.begin() + cell.cell_region.begin + leading
         end = row.begin() + cell.cell_region.end - trailing
-        if end < begin:
-            end = begin
-        sublime.status_message("Table Editor: Cell contents selected")
-        return sublime.Region(begin, end)
+        return sublime.Region(begin, max(begin, end))
 
 
-class TableEditorMoveRowUp(AbstractTableCommand):
-    """
-    Key: alt+up
-    Move the current row up.
-    """
+class TableEditorTableSelectCommand(TableEditorCellContents):
+    def run(self, edit, scope="cell"):
+        if scope != "cell":
+            sublime.status_message("Table Editor: invalid select scope")
+            return
+        super().run(edit)
 
-    def run_operation(self, ctx):
-        return ctx.table_driver.editor_move_row_up(ctx.table, ctx.table_pos)
+    def run_one_sel(self, edit, sel):
+        target = self.resolve_cell_contents(sel)
+        return sel if target is None else target
 
 
-class TableEditorMoveRowDown(AbstractTableCommand):
-    """
-    Key: alt+down
-    Move the current row down.
-    """
+class TableEditorTableClearCommand(TableEditorCellContents):
+    def run(self, edit, scope="cell"):
+        if scope != "cell":
+            sublime.status_message("Table Editor: invalid clear scope")
+            return
 
-    def run_operation(self, ctx):
-        return ctx.table_driver.editor_move_row_down(ctx.table, ctx.table_pos)
+        view = self.view
+        targets = {}
+        for selection in view.sel():
+            target = self.resolve_cell_contents(selection)
+            if target is not None and not target.empty():
+                targets[target.begin()] = target
+        for target in targets.values():
+            view.replace(edit, target, " " * target.size())
+
+
+class TableEditorMoveRowUp(sublime_plugin.TextCommand):
+    def run(self, edit):
+        self.view.run_command("table_editor_table_move", {"direction": "up"})
+
+
+class TableEditorMoveRowDown(sublime_plugin.TextCommand):
+    def run(self, edit):
+        self.view.run_command("table_editor_table_move", {"direction": "down"})
 
 
 class TableEditorInsertSingleHline(AbstractTableCommand):

@@ -1,4 +1,7 @@
 [
+    { "caption": "Table Editor: Clear cell contents",
+      "command": "table_editor_table_clear", "args": {"scope": "cell"} },
+
     { "caption": "Table Editor: Align current column left",
       "command": "table_editor_set_alignment", "args": {"alignment": "left"} },
 

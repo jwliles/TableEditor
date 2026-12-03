@@ -135,9 +135,9 @@ beginning with `|` as one table, even in a plain text buffer.
 
 Linux and Windows share the same table chords. Shared table actions use the same
 keys as Sublime Org. For insertion and deletion, press each comma-separated step in order.
-Directional cell-copy commands use Vim's H/J/K/L layout.
+Push and pull commands use Vim's H/J/K/L layout.
 
-Use **Alt+;** to repeat the last successful insertion, duplication, cell copy,
+Use **Alt+;** to repeat the last successful insertion, duplication, push, pull,
 or column or table alignment change at the current caret in the same view.
 For example, press **Ctrl+K, O, T, I, Down** once, then **Alt+;** for each additional
 row. In Org buffers, Sublime Org owns the **Alt+;** shortcut.
@@ -148,12 +148,13 @@ row. In Org buffers, Sublime Org owns the **Alt+;** shortcut.
 | Shift+Tab      | Previous cell                                                 |
 | Enter          | Move down in the same column; add a row when needed           |
 | Alt+Shift+I               | Select the current cell's logical contents                    |
-| Alt+Shift+H / J / K / L   | Copy the current cell left/down/up/right and follow the copy  |
+| Alt+Shift+H / J / K / L   | Push the current cell's contents left/down/up/right and follow the copy |
+| Ctrl+Alt+H / J / K / L    | Pull contents from the cell to the left/below/above/right into the current cell |
 | Alt+Arrow       | Move the current row or column in that direction              |
 | Ctrl+K, O, T, I, Arrow       | Insert a blank row or column there; keep the current position |
 | Ctrl+K, O, T, D, Arrow       | Delete the adjacent row or column in that direction           |
 | Ctrl+Alt+Arrow            | Find a blank or jump to the edge in that direction            |
-| Ctrl+K, O, T, G, Up / Down | Alternate keys for vertical jumps                             |
+| `Ctrl+K, O, T, G`, then an arrow | Jump to the editable table edge |
 | Ctrl+K, O, T, then a Vim motion | Move by cell or data-row count                          |
 | Ctrl+Alt+Shift+Arrow       | Duplicate the current row or column there; keep position      |
 | Alt+Shift+P              | Reformat the current table                                    |
@@ -167,7 +168,7 @@ row. In Org buffers, Sublime Org owns the **Alt+;** shortcut.
 | Alt+Shift+M               | Convert selected CSV text to a table                          |
 | Alt+;                     | Repeat the last supported table edit                          |
 
-From a filled cell, a jump seeks the first blank ahead. From a blank followed by
+From a filled cell, blank-aware motion seeks the first blank ahead. From a blank followed by
 another blank, it goes to the end of that blank run. From a blank followed by a
 filled cell, it seeks the next blank ahead. With no blank ahead, it goes to the
 edge. Vertical jumps skip separator rows.
@@ -176,6 +177,17 @@ After **Ctrl+K, O, T**, use **h**, **j**, **k**, or **l** to move one cell or da
 row. Type a count first for a longer move, such as **12j**. The first digit opens
 a count input and the motion letter executes it. Counts include blank cells,
 skip separators, and stop at the table edge.
+
+Use `table_editor_table_jump` from the console, a macro, or a key binding with
+`direction` set to `up`, `down`, `left`, or `right`. The default `relative`
+mode moves one cell or takes a positive integer `count`. Use `mode: "edge"`
+or `mode: "blank"` without a count. Vertical motion skips rows that have no
+cell in the current column.
+
+For command implementations, input preparation collects arguments without
+editing the document. The callable command validates those arguments and
+resolves targets against the current buffer without changing it. Execution
+applies the operation to the resolved targets.
 
 The three alignment shortcuts are physically **Alt+Shift+,**,
 **Alt+Shift+\\**, and **Alt+Shift+.** on a typical US QWERTY keyboard.
@@ -259,11 +271,12 @@ cursor on the original row or column, so repeating the shortcut adds another
 item beside the original. Move commands follow the moved row or column. Column
 operations apply across the table, keeping each row's values together.
 
-The H/J/K/L copy commands copy the entire logical cell, including escaped pipes,
-then move the cursor into the destination. Repeating a copy command propagates a
-value through adjacent cells. Copying across a separator or table edge is
-rejected. **Alt+Shift+I** selects only the logical cell contents, excluding the
-table's structural pipes and formatting padding.
+Push and pull copy the entire logical cell, including escaped pipes, and leave
+the caret in the destination. Repeating a push propagates a value through
+adjacent cells. Transfers stop at separators and table edges. **Alt+Shift+I** selects only the logical cell contents, excluding the
+table's structural pipes and formatting padding. Use **Table Editor: Clear cell
+contents** from the Command Palette to blank the cell while preserving the table
+layout.
 
 The next and previous cell chords skip separator rows. The next row chord
 moves down within the same column. Row moves operate on physical rows, so take care around header

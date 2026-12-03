@@ -643,6 +643,12 @@ class TableDriver:
         return ("Row inserted", TablePos(table_pos.row_num, table_pos.field_num))
 
     def editor_copy_cell(self, table, table_pos, direction):
+        return self.transfer_cell(table, table_pos, direction, pull=False)
+
+    def editor_pull_cell(self, table, table_pos, direction):
+        return self.transfer_cell(table, table_pos, direction, pull=True)
+
+    def transfer_cell(self, table, table_pos, direction, pull):
         offsets = {
             "left": (0, -1),
             "down": (1, 0),
@@ -655,27 +661,31 @@ class TableDriver:
             raise TableException("Cannot copy a separator cell")
 
         row_offset, field_offset = offsets[direction]
-        destination = TablePos(
+        neighbor = TablePos(
             table_pos.row_num + row_offset,
             table_pos.field_num + field_offset,
         )
-        if not 0 <= destination.row_num < len(table):
+        if not 0 <= neighbor.row_num < len(table):
             raise TableException(f"There is no cell {direction} of the current cell")
-        if table[destination.row_num].is_separator():
-            raise TableException("Cannot copy into a separator row")
-        if not 0 <= destination.field_num < self.visual_column_count(table, destination.row_num):
+        if table[neighbor.row_num].is_separator():
+            raise TableException(
+                "Cannot pull from a separator row" if pull else "Cannot copy into a separator row"
+            )
+        if not 0 <= neighbor.field_num < self.visual_column_count(table, neighbor.row_num):
             raise TableException(f"There is no cell {direction} of the current cell")
 
-        source_index = self.visual_to_internal_index(table, table_pos).field_num
+        source_pos, destination = (neighbor, table_pos) if pull else (table_pos, neighbor)
+        source_index = self.visual_to_internal_index(table, source_pos).field_num
         destination_index = self.visual_to_internal_index(table, destination).field_num
-        source = table[table_pos.row_num][source_index]
+        source = table[source_pos.row_num][source_index]
         target = table[destination.row_num][destination_index]
         if source.pseudo() or source.colspan > 1 or target.pseudo() or target.colspan > 1:
             raise TableException("Cannot copy a spanning cell")
 
         target.data = source.data
         table.pack()
-        return (f"Cell copied {direction}", destination)
+        message = f"Cell pulled from {direction}" if pull else f"Cell copied {direction}"
+        return message, destination
 
     def editor_insert_adjacent(self, table, table_pos, direction):
         if direction in ("left", "right"):
@@ -684,16 +694,16 @@ class TableDriver:
             if table.is_col_colspan(field_num):
                 raise TableException("Cannot insert beside a spanning column")
             target = field_num if direction == "left" else field_num + 1
-            table.insert_empty_column(target)
             new_field = table_pos.field_num + (1 if direction == "left" else 0)
+            table.insert_empty_column(target)
             return (
                 f"Column inserted {direction}",
                 TablePos(table_pos.row_num, new_field),
             )
         if direction in ("up", "down"):
             target = table_pos.row_num if direction == "up" else table_pos.row_num + 1
-            table.insert_empty_row(target)
             new_row = table_pos.row_num + (1 if direction == "up" else 0)
+            table.insert_empty_row(target)
             return (f"Row inserted {direction}", TablePos(new_row, table_pos.field_num))
         raise TableException(f"Unknown insert direction: {direction}")
 
@@ -707,8 +717,8 @@ class TableDriver:
                 raise TableException(f"There is no column to the {direction}")
             if table.is_col_colspan(target):
                 raise TableException("Cannot delete a spanning column")
-            table.delete_column(target)
             new_field = table_pos.field_num - (1 if direction == "left" else 0)
+            table.delete_column(target)
             return (
                 f"Column to the {direction} deleted",
                 TablePos(table_pos.row_num, new_field),
@@ -719,8 +729,8 @@ class TableDriver:
             target = table_pos.row_num + (-1 if direction == "up" else 1)
             if not 0 <= target < len(table):
                 raise TableException(f"There is no row {direction} of the current row")
-            table.delete_row(target)
             new_row = table_pos.row_num - (1 if direction == "up" else 0)
+            table.delete_row(target)
             return (
                 f"Row {direction} deleted",
                 TablePos(new_row, table_pos.field_num),

@@ -496,7 +496,23 @@ class DirectionalEditingTest(BaseTableTest):
                 if r"A\|one" in source_data:
                     self.assertIn(r"A\|one", table.render())
 
-    def test_copy_rejects_table_edges_and_separator_rows(self):
+    def test_pull_cell_in_all_directions_and_keep_caret_at_destination(self):
+        destination = tbase.TablePos(1, 1)
+        for direction, row, column in (
+            ("left", 1, 0),
+            ("down", 2, 1),
+            ("up", 0, 1),
+            ("right", 1, 2),
+        ):
+            with self.subTest(direction=direction):
+                table = self.table()
+                source_data = table[row][column].data
+                _, position = self.driver.editor_pull_cell(table, destination, direction)
+                self.assertEqual(position, destination)
+                self.assertEqual(table[1][1].data, source_data)
+                self.assertEqual(table[row][column].data, source_data)
+
+    def test_cell_transfer_rejects_table_edges_and_separator_rows(self):
         table = self.parser.parse_text("| A | B |\n| --- | --- |\n| C | D |")
         for position, direction in (
             (tbase.TablePos(0, 0), "left"),
@@ -506,9 +522,10 @@ class DirectionalEditingTest(BaseTableTest):
         ):
             with self.subTest(position=position, direction=direction):
                 before = table.render()
-                with self.assertRaises(tbase.TableException):
-                    self.driver.editor_copy_cell(table, position, direction)
-                self.assertEqual(table.render(), before)
+                for transfer in (self.driver.editor_copy_cell, self.driver.editor_pull_cell):
+                    with self.assertRaises(tbase.TableException):
+                        transfer(table, position, direction)
+                    self.assertEqual(table.render(), before)
 
     def test_insert_adjacent_keeps_cursor_on_original_row_or_column(self):
         table = self.table()

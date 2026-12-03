@@ -153,7 +153,7 @@ class MarkdownBufferTest(unittest.TestCase):
         view.settings().has.side_effect = values.__contains__
         view.settings().set.side_effect = values.__setitem__
         view.substr.return_value = "| a |"
-        insert = self.module.TableEditorInsertAdjacentCommand(view)
+        insert = self.module.TableEditorTableInsertCommand(view)
         repeat = self.module.TableEditorRepeatCommand(view)
         insert.run_one_sel = Mock(return_value=selection)
 
@@ -161,13 +161,56 @@ class MarkdownBufferTest(unittest.TestCase):
         insert.run(None, direction="down")
         insert.run(None, direction="up")
         repeat.run(None)
-        view.run_command.assert_called_once_with(
-            "table_editor_insert_adjacent", {"direction": "down"}
-        )
+        view.run_command.assert_called_once_with("table_editor_table_insert", {"direction": "down"})
 
         view.substr.return_value = "Outside the table"
         repeat.run(None)
         self.assertEqual(view.run_command.call_count, 1)
+
+    def test_legacy_insert_forwards_to_the_canonical_command(self):
+        view = Mock()
+        self.module.TableEditorInsertAdjacentCommand(view).run(None, direction="left")
+        view.run_command.assert_called_once_with("table_editor_table_insert", {"direction": "left"})
+
+    def test_insert_rejects_invalid_direction_before_resolving_cells(self):
+        view = Mock()
+        with patch.object(self.module.sublime, "status_message", create=True) as status:
+            self.module.TableEditorTableInsertCommand(view).run(None, direction="diagonal")
+        status.assert_called_once()
+        view.sel.assert_not_called()
+
+    def test_legacy_delete_forwards_to_the_canonical_command(self):
+        view = Mock()
+        self.module.TableEditorDeleteAdjacentCommand(view).run(None, direction="left")
+        view.run_command.assert_called_once_with("table_editor_table_delete", {"direction": "left"})
+
+    def test_delete_rejects_invalid_direction_before_resolving_cells(self):
+        view = Mock()
+        with patch.object(self.module.sublime, "status_message", create=True) as status:
+            self.module.TableEditorTableDeleteCommand(view).run(None, direction="diagonal")
+        status.assert_called_once()
+        view.sel.assert_not_called()
+
+    def test_legacy_duplicate_forwards_to_the_canonical_command(self):
+        view = Mock()
+        self.module.TableEditorDuplicateAdjacentCommand(view).run(None, direction="left")
+        view.run_command.assert_called_once_with(
+            "table_editor_table_duplicate", {"direction": "left"}
+        )
+
+    def test_legacy_moves_forward_to_the_canonical_command(self):
+        for suffix, direction in (
+            ("ColumnLeft", "left"),
+            ("ColumnRight", "right"),
+            ("RowUp", "up"),
+            ("RowDown", "down"),
+        ):
+            with self.subTest(direction=direction):
+                view = Mock()
+                getattr(self.module, f"TableEditorMove{suffix}")(view).run(None)
+                view.run_command.assert_called_once_with(
+                    "table_editor_table_move", {"direction": direction}
+                )
 
     def test_linux_and_windows_keymaps_expose_directional_editing_layout(self):
         keymaps = []
@@ -181,30 +224,50 @@ class MarkdownBufferTest(unittest.TestCase):
 
         bindings = {tuple(entry["keys"]): entry for entry in keymaps[0]}
         expected = {
-            ("ctrl+alt+left",): ("table_editor_jump", "left"),
-            ("ctrl+alt+right",): ("table_editor_jump", "right"),
-            ("ctrl+alt+up",): ("table_editor_jump", "up"),
-            ("ctrl+alt+down",): ("table_editor_jump", "down"),
-            ("ctrl+k", "o", "t", "g", "up"): ("table_editor_jump", "up"),
-            ("ctrl+k", "o", "t", "g", "down"): ("table_editor_jump", "down"),
-            ("alt+;",): ("table_editor_repeat", None),
-            ("alt+shift+i",): ("table_editor_select_cell_contents", None),
-            ("alt+shift+h",): ("table_editor_copy_cell", "left"),
-            ("alt+shift+j",): ("table_editor_copy_cell", "down"),
-            ("alt+shift+k",): ("table_editor_copy_cell", "up"),
-            ("alt+shift+l",): ("table_editor_copy_cell", "right"),
-            ("ctrl+k", "o", "t", "i", "right"): ("table_editor_insert_adjacent", "right"),
             **{
-                ("ctrl+k", "o", "t", "d", direction): ("table_editor_delete_adjacent", direction)
+                (f"ctrl+alt+{direction}",): ("table_editor_table_jump", direction)
                 for direction in ("left", "right", "up", "down")
             },
-            ("ctrl+alt+shift+right",): ("table_editor_duplicate_adjacent", "right"),
+            **{
+                ("ctrl+k", "o", "t", "g", direction): ("table_editor_table_jump", direction)
+                for direction in ("left", "right", "up", "down")
+            },
+            ("alt+;",): ("table_editor_repeat", None),
+            ("alt+shift+i",): ("table_editor_table_select", None),
+            **{
+                (f"ctrl+alt+{key}",): ("table_editor_table_pull", direction)
+                for key, direction in (("h", "left"), ("j", "down"), ("k", "up"), ("l", "right"))
+            },
+            ("alt+shift+h",): ("table_editor_table_push", "left"),
+            ("alt+shift+j",): ("table_editor_table_push", "down"),
+            ("alt+shift+k",): ("table_editor_table_push", "up"),
+            ("alt+shift+l",): ("table_editor_table_push", "right"),
+            **{
+                ("ctrl+k", "o", "t", "i", direction): ("table_editor_table_insert", direction)
+                for direction in ("left", "right", "up", "down")
+            },
+            **{
+                ("ctrl+k", "o", "t", "d", direction): ("table_editor_table_delete", direction)
+                for direction in ("left", "right", "up", "down")
+            },
+            **{
+                (f"ctrl+alt+shift+{direction}",): ("table_editor_table_duplicate", direction)
+                for direction in ("left", "right", "up", "down")
+            },
+            **{
+                (f"alt+{direction}",): ("table_editor_table_move", direction)
+                for direction in ("left", "right", "up", "down")
+            },
         }
         for keys, (command, direction) in expected.items():
             with self.subTest(keys=keys):
                 self.assertEqual(bindings[keys]["command"], command)
                 if direction is not None:
                     self.assertEqual(bindings[keys]["args"]["direction"], direction)
+                if command == "table_editor_table_jump":
+                    self.assertEqual(
+                        bindings[keys]["args"]["mode"], "blank" if len(keys) == 1 else "edge"
+                    )
 
     def test_jump_uses_existing_cell_positions_and_skips_separators(self):
         lines = ["| --- | --- |", "| a |  b |", r"| c\|d | e |", "| --- | --- |"]
@@ -213,7 +276,7 @@ class MarkdownBufferTest(unittest.TestCase):
         view.line.side_effect = lambda point: point
         view.text_point.side_effect = lambda row, column: row * 100 + column
         view.substr.side_effect = lambda point: lines[point // 100]
-        command = self.module.TableEditorJumpCommand(view)
+        command = self.module.TableEditorTableJumpCommand(view)
         command.create_context = Mock(
             return_value=types.SimpleNamespace(
                 table=syntax.table_parser.parse_text("\n".join(lines)),
@@ -225,7 +288,6 @@ class MarkdownBufferTest(unittest.TestCase):
         )
         sel = Mock()
         sel.begin.return_value = 209
-        command.count = None
         with patch.object(
             self.module.sublime, "Region", side_effect=lambda point: point, create=True
         ):
@@ -234,9 +296,9 @@ class MarkdownBufferTest(unittest.TestCase):
                 ("up", 1, "b"),
             ):
                 with self.subTest(direction=direction):
-                    command.direction = direction
                     self.assertEqual(
-                        command.run_one_sel(None, sel), row * 100 + lines[row].index(content)
+                        command.resolve(sel, direction, "blank", None),
+                        row * 100 + lines[row].index(content),
                     )
         view.replace.assert_not_called()
 
@@ -255,7 +317,7 @@ class MarkdownBufferTest(unittest.TestCase):
         view.line.side_effect = lambda point: point
         view.text_point.side_effect = lambda row, column: row * 100 + column
         view.substr.side_effect = lambda point: lines[point // 100]
-        command = self.module.TableEditorJumpCommand(view)
+        command = self.module.TableEditorTableJumpCommand(view)
         ctx = types.SimpleNamespace(table=table, first_table_row=0, syntax=syntax)
         command.create_context = Mock(return_value=ctx)
         sel = Mock()
@@ -276,18 +338,50 @@ class MarkdownBufferTest(unittest.TestCase):
                     ctx.row_num = row
                     ctx.visual_field_num = col
                     sel.begin.return_value = row * 100 + 2
-                    command.direction = direction
-                    command.count = count
                     field = syntax.line_parser.parse(lines[dest_row]).cells[dest_col]
                     expected = dest_row * 100 + field.cell_region.begin + 1
-                    self.assertEqual(command.run_one_sel(None, sel), expected)
+                    mode = "blank" if count is None else "relative"
+                    self.assertEqual(command.resolve(sel, direction, mode, count), expected)
+            ctx.row_num = 2
+            ctx.visual_field_num = 1
+            sel.begin.return_value = 202
+            last_cell = syntax.line_parser.parse(lines[5]).cells[1]
+            first_step = syntax.line_parser.parse(lines[3]).cells[1]
+            self.assertEqual(
+                command.resolve(sel, "down", "edge", None), 501 + last_cell.cell_region.begin
+            )
+            self.assertEqual(
+                command.resolve(sel, "down", "relative", None), 301 + first_step.cell_region.begin
+            )
         view.replace.assert_not_called()
+
+    def test_jump_validates_before_touching_selections(self):
+        view = Mock()
+        command = self.module.TableEditorTableJumpCommand(view)
+        with patch.object(self.module.sublime, "status_message", create=True) as status:
+            for args in (
+                {"direction": "diagonal"},
+                {"direction": "right", "mode": "other"},
+                {"direction": "right", "mode": "edge", "count": 1},
+                {"direction": "right", "count": True},
+                {"direction": "right", "count": 0},
+            ):
+                command.run(None, **args)
+            self.assertEqual(status.call_count, 5)
+        view.sel.assert_not_called()
+
+    def test_legacy_jump_dispatches_blank_mode(self):
+        view = Mock()
+        self.module.TableEditorJumpCommand(view).run(None, direction="right")
+        view.run_command.assert_called_once_with(
+            "table_editor_table_jump", {"direction": "right", "mode": "blank", "count": None}
+        )
 
     def test_count_input_executes_when_motion_letter_is_typed(self):
         view = Mock()
         view.size.return_value = 200
         with patch.object(self.module.sublime, "Region", create=True):
-            self.module.read_table_motion(view, "1", "table_editor_jump", {})
+            self.module.TableEditorPrepareJumpCommand(view).run(None, "1")
         window = view.window()
         callback = window.show_input_panel.call_args.args[3]
         callback("12")
@@ -295,8 +389,34 @@ class MarkdownBufferTest(unittest.TestCase):
         callback("12j")
         window.run_command.assert_called_once_with("hide_panel", {"cancel": True})
         view.run_command.assert_called_once_with(
-            "table_editor_jump", {"direction": "down", "count": 12}
+            "table_editor_table_jump", {"direction": "down", "count": 12}
         )
+
+    def test_legacy_cell_select_forwards_to_canonical_command(self):
+        view = Mock()
+        self.module.TableEditorSelectCellContentsCommand(view).run(None)
+        view.run_command.assert_called_once_with("table_editor_table_select", {"scope": "cell"})
+
+    def test_clear_cell_resolves_before_editing_and_blanks_each_target_once(self):
+        view = Mock()
+        view.sel.return_value = [Mock(), Mock(), Mock(), Mock()]
+        target = Mock()
+        target.empty.return_value = False
+        target.begin.return_value = 10
+        target.size.return_value = 5
+        empty = Mock()
+        empty.empty.return_value = True
+        command = self.module.TableEditorTableClearCommand(view)
+
+        def resolve(selection):
+            view.replace.assert_not_called()
+            return next(targets)
+
+        targets = iter((target, target, empty, None))
+        command.resolve_cell_contents = Mock(side_effect=resolve)
+        edit = Mock()
+        command.run(edit)
+        view.replace.assert_called_once_with(edit, target, "     ")
 
     def test_select_cell_contents_includes_escaped_pipes_but_not_padding(self):
         class Region:
@@ -322,7 +442,7 @@ class MarkdownBufferTest(unittest.TestCase):
         view = Mock()
         view.line.return_value = row
         view.substr.return_value = text
-        command = self.module.TableEditorSelectCellContentsCommand(view)
+        command = self.module.TableEditorTableSelectCommand(view)
         command.create_context = Mock(return_value=ctx)
         with patch.object(self.module.sublime, "Region", Region, create=True):  # noqa: SIM117
             with patch.object(self.module.sublime, "status_message", create=True):
