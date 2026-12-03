@@ -91,28 +91,28 @@
             { "key": "following_text", "operator": "regex_contains", "operand": "\\|", "match_all": true }
         ]
     },
-    { "keys": ["alt+shift+left"], "command": "table_editor_insert_adjacent", "args": {"direction": "left"}, "context":
+    { "keys": ["ctrl+k", "o", "t", "i", "left"], "command": "table_editor_insert_adjacent", "args": {"direction": "left"}, "context":
         [
             { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
             { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
             { "key": "following_text", "operator": "regex_contains", "operand": "\\|", "match_all": true }
         ]
     },
-    { "keys": ["alt+shift+right"], "command": "table_editor_insert_adjacent", "args": {"direction": "right"}, "context":
+    { "keys": ["ctrl+k", "o", "t", "i", "right"], "command": "table_editor_insert_adjacent", "args": {"direction": "right"}, "context":
         [
             { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
             { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
             { "key": "following_text", "operator": "regex_contains", "operand": "\\|", "match_all": true }
         ]
     },
-    { "keys": ["alt+shift+up"], "command": "table_editor_insert_adjacent", "args": {"direction": "up"}, "context":
+    { "keys": ["ctrl+k", "o", "t", "i", "up"], "command": "table_editor_insert_adjacent", "args": {"direction": "up"}, "context":
         [
             { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
             { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
             { "key": "following_text", "operator": "regex_contains", "operand": "\\|", "match_all": true }
         ]
     },
-    { "keys": ["alt+shift+down"], "command": "table_editor_insert_adjacent", "args": {"direction": "down"}, "context":
+    { "keys": ["ctrl+k", "o", "t", "i", "down"], "command": "table_editor_insert_adjacent", "args": {"direction": "down"}, "context":
         [
             { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
             { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
@@ -168,28 +168,187 @@
             { "key": "following_text", "operator": "regex_contains", "operand": "\\|", "match_all": true }
         ]
     },
-    { "keys": ["ctrl+alt+left"], "command": "table_editor_delete_adjacent", "args": {"direction": "left"}, "context":
+    { "keys": ["ctrl+k", "o", "t", "h"], "command": "table_editor_jump", "args": {"direction": "left", "count": 1}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+    { "keys": ["ctrl+k", "o", "t", "j"], "command": "table_editor_jump", "args": {"direction": "down", "count": 1}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+    { "keys": ["ctrl+k", "o", "t", "k"], "command": "table_editor_jump", "args": {"direction": "up", "count": 1}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+    { "keys": ["ctrl+k", "o", "t", "l"], "command": "table_editor_jump", "args": {"direction": "right", "count": 1}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+    { "keys": ["ctrl+k", "o", "t", "1"], "command": "table_editor_jump", "args": {"digit": "1"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+    { "keys": ["ctrl+k", "o", "t", "2"], "command": "table_editor_jump", "args": {"digit": "2"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+    { "keys": ["ctrl+k", "o", "t", "3"], "command": "table_editor_jump", "args": {"digit": "3"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+    { "keys": ["ctrl+k", "o", "t", "4"], "command": "table_editor_jump", "args": {"digit": "4"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+    { "keys": ["ctrl+k", "o", "t", "5"], "command": "table_editor_jump", "args": {"digit": "5"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+    { "keys": ["ctrl+k", "o", "t", "6"], "command": "table_editor_jump", "args": {"digit": "6"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+    { "keys": ["ctrl+k", "o", "t", "7"], "command": "table_editor_jump", "args": {"digit": "7"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+    { "keys": ["ctrl+k", "o", "t", "8"], "command": "table_editor_jump", "args": {"digit": "8"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+    { "keys": ["ctrl+k", "o", "t", "9"], "command": "table_editor_jump", "args": {"digit": "9"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+
+    { "keys": ["ctrl+alt+left"], "command": "table_editor_jump", "args": {"direction": "left"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+
+    { "keys": ["ctrl+k", "o", "t", "d", "left"], "command": "table_editor_delete_adjacent", "args": {"direction": "left"}, "context":
         [
             { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
             { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
             { "key": "following_text", "operator": "regex_contains", "operand": "\\|", "match_all": true }
         ]
     },
-    { "keys": ["ctrl+alt+right"], "command": "table_editor_delete_adjacent", "args": {"direction": "right"}, "context":
+    { "keys": ["ctrl+alt+right"], "command": "table_editor_jump", "args": {"direction": "right"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+
+    { "keys": ["ctrl+k", "o", "t", "d", "right"], "command": "table_editor_delete_adjacent", "args": {"direction": "right"}, "context":
         [
             { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
             { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
             { "key": "following_text", "operator": "regex_contains", "operand": "\\|", "match_all": true }
         ]
     },
-    { "keys": ["ctrl+alt+up"], "command": "table_editor_delete_adjacent", "args": {"direction": "up"}, "context":
+    { "keys": ["ctrl+k", "o", "t", "g", "up"], "command": "table_editor_jump", "args": {"direction": "up"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+
+    { "keys": ["ctrl+alt+up"], "command": "table_editor_jump", "args": {"direction": "up"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+
+    { "keys": ["ctrl+k", "o", "t", "d", "up"], "command": "table_editor_delete_adjacent", "args": {"direction": "up"}, "context":
         [
             { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
             { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
             { "key": "following_text", "operator": "regex_contains", "operand": "\\|", "match_all": true }
         ]
     },
-    { "keys": ["ctrl+alt+down"], "command": "table_editor_delete_adjacent", "args": {"direction": "down"}, "context":
+    { "keys": ["ctrl+k", "o", "t", "g", "down"], "command": "table_editor_jump", "args": {"direction": "down"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+
+    { "keys": ["ctrl+alt+down"], "command": "table_editor_jump", "args": {"direction": "down"}, "context":
+        [
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode", "match_all": true },
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
+            { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+
+    { "keys": ["ctrl+k", "o", "t", "d", "down"], "command": "table_editor_delete_adjacent", "args": {"direction": "down"}, "context":
         [
             { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
             { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
@@ -236,6 +395,15 @@
             { "key": "setting.enable_table_editor", "operator": "equal", "operand": true, "match_all": true },
             { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true },
             { "key": "following_text", "operator": "regex_contains", "operand": "$", "match_all": true }
+        ]
+    },
+    { "keys": ["alt+;"], "command": "table_editor_repeat", "context":
+        [
+            { "key": "setting.enable_table_editor", "operator": "equal", "operand": true },
+            { "key": "selector", "operator": "not_equal", "operand": "text.orgmode" },
+            { "key": "num_selections", "operator": "equal", "operand": 1 },
+            { "key": "selection_empty", "operator": "equal", "operand": true },
+            { "key": "preceding_text", "operator": "regex_contains", "operand": "^\\s*\\|", "match_all": true }
         ]
     },
     // End Normal Row

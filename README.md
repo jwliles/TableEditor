@@ -25,7 +25,7 @@ schedules, checklists, and notes that are easier to scan in columns.
 ## Features and scope
 
 - Reformat a table so its columns line up in the editor.
-- Navigate cells with Tab and Shift+Tab; create new rows as you type.
+- Navigate cells with table chords and add rows as you go.
 - Insert, delete, and move rows and columns.
 - Change a column's alignment or reset one column or the whole table.
 - Preserve escaped pipes such as `\|` inside cells during formatting.
@@ -69,11 +69,11 @@ checkout. Open **Preferences → Browse Packages** first to confirm its location
 For a standard installation using `~/.config/sublime-text/Packages`, for example:
 
 ```sh
-ln -s /absolute/path/to/TableEditor \
+ln -s /absolute/path/to/sublime-table-editor \
   "$HOME/.config/sublime-text/Packages/Table Editor"
 ```
 
-Replace `/absolute/path/to/TableEditor` with your checkout path. The destination
+Replace `/absolute/path/to/sublime-table-editor` with your checkout path. The destination
 must not already contain another copy or link. If Browse Packages opens a
 different directory, use that directory instead.
 
@@ -113,9 +113,9 @@ Type a header row and leave the cursor inside it:
 Press **Alt+Shift+=**. The plugin inserts a Markdown separator below the header
 and moves to a data row.
 
-Fill in a cell and press **Tab** to continue. At the last cell of the last row,
-Tab adds another row. Use **Shift+Tab** to go back. For example, a fictional order
-log might look like this:
+Fill in a cell, then press **Tab** to continue. This adds a row when you leave
+the last cell. Use **Shift+Tab** to go back. For example, a fictional order log
+might look like this:
 
 ```text
 | Day        | Order | Terms | Type | Fans | Qty | Monitor | ETA        | Notes     |
@@ -133,29 +133,49 @@ beginning with `|` as one table, even in a plain text buffer.
 
 ## Keyboard shortcuts
 
-Linux and Windows ship with the same bindings. Directional structural commands
-use the arrow keys; directional cell-copy commands use Vim's H/J/K/L layout.
+Linux and Windows share the same table chords. Shared table actions use the same
+keys as Sublime Org. For insertion and deletion, press each comma-separated step in order.
+Directional cell-copy commands use Vim's H/J/K/L layout.
 
-| Keys                     | Action                                                        |
-| ------------------------ | ------------------------------------------------------------- |
-| Tab                      | Next cell; add a row when needed                              |
-| Shift+Tab                | Previous cell                                                 |
-| Enter                    | Move down in the same column; add a row when needed           |
-| Alt+Shift+I              | Select the current cell's logical contents                    |
-| Alt+Shift+H / J / K / L  | Copy the current cell left/down/up/right and follow the copy  |
-| Alt+Arrow                | Move the current row or column in that direction              |
-| Alt+Shift+Arrow          | Insert a blank row or column there; keep the current position |
-| Ctrl+Alt+Arrow           | Delete the adjacent row or column in that direction           |
-| Ctrl+Alt+Shift+Arrow     | Duplicate the current row or column there; keep position      |
+Use **Alt+;** to repeat the last successful insertion, duplication, cell copy,
+or column or table alignment change at the current caret in the same view.
+For example, press **Ctrl+K, O, T, I, Down** once, then **Alt+;** for each additional
+row. In Org buffers, Sublime Org owns the **Alt+;** shortcut.
+
+| Keys                      | Action                                                        |
+| ------------------------- | ------------------------------------------------------------- |
+| Tab            | Next cell; add a row when needed                              |
+| Shift+Tab      | Previous cell                                                 |
+| Enter          | Move down in the same column; add a row when needed           |
+| Alt+Shift+I               | Select the current cell's logical contents                    |
+| Alt+Shift+H / J / K / L   | Copy the current cell left/down/up/right and follow the copy  |
+| Alt+Arrow       | Move the current row or column in that direction              |
+| Ctrl+K, O, T, I, Arrow       | Insert a blank row or column there; keep the current position |
+| Ctrl+K, O, T, D, Arrow       | Delete the adjacent row or column in that direction           |
+| Ctrl+Alt+Arrow            | Find a blank or jump to the edge in that direction            |
+| Ctrl+K, O, T, G, Up / Down | Alternate keys for vertical jumps                             |
+| Ctrl+K, O, T, then a Vim motion | Move by cell or data-row count                          |
+| Ctrl+Alt+Shift+Arrow       | Duplicate the current row or column there; keep position      |
 | Alt+Shift+P              | Reformat the current table                                    |
 | Alt+< / Alt+\| / Alt+>   | Align current column left/center/right                        |
-| Ctrl+Alt+Backspace       | Reset current column alignment                                |
-| Ctrl+Alt+Shift+Backspace | Reset the whole table's alignment                             |
+| Ctrl+Alt+Backspace        | Reset current column alignment                                |
+| Ctrl+Alt+Shift+Backspace  | Reset the whole table's alignment                             |
 | Alt+Shift+-              | Insert a Markdown separator below current row                 |
-| Alt+Shift+=              | Insert a separator and move into the row below it             |
-| Alt+Enter                | Move the rest of the cell into the next row                   |
-| Ctrl+J                   | Join current and next data rows                               |
-| Alt+Shift+M              | Convert selected CSV text to a table                          |
+| Alt+Shift+=               | Insert a separator and move into the row below it             |
+| Alt+Enter              | Move the rest of the cell into the next row                   |
+| Ctrl+J              | Join current and next data rows                               |
+| Alt+Shift+M               | Convert selected CSV text to a table                          |
+| Alt+;                     | Repeat the last supported table edit                          |
+
+From a filled cell, a jump seeks the first blank ahead. From a blank followed by
+another blank, it goes to the end of that blank run. From a blank followed by a
+filled cell, it seeks the next blank ahead. With no blank ahead, it goes to the
+edge. Vertical jumps skip separator rows.
+
+After **Ctrl+K, O, T**, use **h**, **j**, **k**, or **l** to move one cell or data
+row. Type a count first for a longer move, such as **12j**. The first digit opens
+a count input and the motion letter executes it. Counts include blank cells,
+skip separators, and stop at the table edge.
 
 The three alignment shortcuts are physically **Alt+Shift+,**,
 **Alt+Shift+\\**, and **Alt+Shift+.** on a typical US QWERTY keyboard.
@@ -165,6 +185,9 @@ to follow the opening pipe on the row. Enter, split, move, and several other
 bindings also expect a pipe later on the line. Keep trailing pipes when editing
 existing tables. CSV conversion instead requires a selection and table editing
 to be enabled.
+
+Some shared shortcuts also have Sublime Text defaults. The table binding can take
+precedence when its table context matches.
 
 Operating systems, desktop environments, and other packages can intercept these
 keys. See [Custom key bindings](#custom-key-bindings) to choose alternatives.
@@ -230,8 +253,8 @@ Manual padding is normalized by formatting and is not a persistent cell override
 ## Editing rows and columns
 
 Place the cursor in the row or column you want to operate on. Arrow direction is
-literal: **Alt+Shift+Right** inserts a blank column to the right, while
-**Alt+Shift+Down** inserts a blank row below. Insertion and duplication keep the
+literal: **Ctrl+K, O, T, I, Right** inserts a blank column to the right, while
+**Ctrl+K, O, T, I, Down** inserts a blank row below. Insertion and duplication keep the
 cursor on the original row or column, so repeating the shortcut adds another
 item beside the original. Move commands follow the moved row or column. Column
 operations apply across the table, keeping each row's values together.
@@ -242,9 +265,8 @@ value through adjacent cells. Copying across a separator or table edge is
 rejected. **Alt+Shift+I** selects only the logical cell contents, excluding the
 table's structural pipes and formatting padding.
 
-Tab and Shift+Tab skip separator rows. Enter moves down within the same column;
-at a line boundary where its table binding does not apply, it retains Sublime's
-normal behavior. Row moves operate on physical rows, so take care around header
+The next and previous cell chords skip separator rows. The next row chord
+moves down within the same column. Row moves operate on physical rows, so take care around header
 and separator rows.
 
 **Alt+Enter** moves text from the cursor to the end of the cell into the same
@@ -386,7 +408,7 @@ Check that `table_plugin.py` is directly inside `Packages/Table Editor`, restart
 Sublime, and look for errors under **View → Show Console**. Confirm that you
 installed this fork rather than the published upstream package.
 
-### Tab inserts whitespace or a shortcut does nothing
+### A table shortcut does nothing
 
 Enable table editing for the current view. Put the cursor after the opening `|`
 and, for commands that expect it, before the trailing `|`. Check for conflicts

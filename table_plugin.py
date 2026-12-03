@@ -92,7 +92,12 @@ class TableContext:
         return text
 
 
+LAST_TABLE_EDIT = "table_editor_last_repeatable_edit"
+
+
 class AbstractTableCommand(sublime_plugin.TextCommand):
+    repeat_command = None
+
     def detect_syntax(self):
         table_configuration = tbase.TableConfiguration()
 
@@ -147,7 +152,8 @@ class AbstractTableCommand(sublime_plugin.TextCommand):
     def create_context(self, sel):
         return TableContext(self.view, sel, self.detect_syntax())
 
-    def run(self, edit):
+    def run(self, edit, **repeat_args):
+        change_count = self.view.change_count() if self.repeat_command else None
         new_sels = []
         for sel in self.view.sel():
             new_sel = self.run_one_sel(edit, sel)
@@ -156,6 +162,8 @@ class AbstractTableCommand(sublime_plugin.TextCommand):
         for sel in new_sels:
             self.view.sel().add(sel)
             self.view.show(sel, False)
+        if self.repeat_command and self.view.change_count() != change_count:
+            self.view.settings().set(LAST_TABLE_EDIT, [self.repeat_command, repeat_args])
 
     def run_one_sel(self, edit, sel):
         ctx = self.create_context(sel)
@@ -192,6 +200,23 @@ class AbstractTableCommand(sublime_plugin.TextCommand):
         return self.visual_field_sel(ctx, row_num, visual_field_num)
 
 
+class TableEditorRepeatCommand(sublime_plugin.TextCommand):
+    def is_enabled(self):
+        selections = self.view.sel()
+        return (
+            len(selections) == 1
+            and selections[0].empty()
+            and self.view.settings().get("enable_table_editor")
+            and self.view.settings().has(LAST_TABLE_EDIT)
+            and self.view.substr(self.view.line(selections[0].begin())).lstrip().startswith("|")
+        )
+
+    def run(self, edit):
+        if self.is_enabled():
+            command, args = self.view.settings().get(LAST_TABLE_EDIT)
+            self.view.run_command(command, args)
+
+
 class TableEditorAlignCommand(AbstractTableCommand):
     """
     Key: ctrl+shift+a
@@ -204,6 +229,8 @@ class TableEditorAlignCommand(AbstractTableCommand):
 
 
 class TableEditorSetAlignmentCommand(AbstractTableCommand):
+    repeat_command = "table_editor_set_alignment"
+
     def is_enabled(self, alignment="left", whole_table=False):
         selections = self.view.sel()
         return bool(selections) and all(
@@ -214,12 +241,99 @@ class TableEditorSetAlignmentCommand(AbstractTableCommand):
     def run(self, edit, alignment="left", whole_table=False):
         self.alignment = alignment
         self.whole_table = whole_table
-        super().run(edit)
+        super().run(edit, alignment=alignment, whole_table=whole_table)
 
     def run_operation(self, ctx):
         return ctx.table_driver.editor_set_alignment(
             ctx.table, ctx.table_pos, self.alignment, self.whole_table
         )
+
+
+MOTION_DIRECTIONS = {"h": "left", "j": "down", "k": "up", "l": "right"}
+
+
+def motion_target(ahead, current_empty, count):
+    """Return the index in the nonempty list of cells ahead."""
+    if count is not None:
+        return min(count, len(ahead)) - 1
+    if current_empty and not ahead[0].strip():
+        return next((i - 1 for i, value in enumerate(ahead) if value.strip()), len(ahead) - 1)
+    return next((i for i, value in enumerate(ahead) if not value.strip()), len(ahead) - 1)
+
+
+def read_table_motion(view, digit, command, args):
+    window = view.window()
+    if window is None:
+        return
+
+    def on_change(text):
+        match = re.fullmatch(r"([1-9][0-9]*)([hjkl])", text)
+        if match is None:
+            return
+        digits, motion = match.groups()
+        # A count longer than the view size in digits necessarily reaches the edge.
+        count = min(int(digits[: len(str(view.size())) + 1]), max(1, view.size()))
+        window.run_command("hide_panel", {"cancel": True})
+        view.run_command(command, dict(args, direction=MOTION_DIRECTIONS[motion], count=count))
+
+    panel = window.show_input_panel("Table motion", digit, None, on_change, None)
+    panel.sel().clear()
+    panel.sel().add(sublime.Region(len(digit)))
+
+
+class TableEditorJumpCommand(AbstractTableCommand):
+    def run(self, edit, direction=None, count=None, digit=None):
+        if digit is not None:
+            read_table_motion(self.view, digit, "table_editor_jump", {})
+            return
+        self.direction = direction
+        self.count = count
+        super().run(edit)
+
+    def run_one_sel(self, edit, sel):
+        if not self.view.substr(self.view.line(sel.begin())).lstrip().startswith("|"):
+            return sel
+        ctx = self.create_context(sel)
+        row = ctx.row_num
+        column = max(ctx.visual_field_num, 0)
+
+        def row_cells(index):
+            start = self.view.text_point(ctx.first_table_row + index, 0)
+            line = ctx.syntax.line_parser.parse(self.view.substr(self.view.line(start)))
+            return start, line.cells
+
+        start, cells = row_cells(row)
+        current_empty = (
+            ctx.table[row].is_data()
+            and bool(cells)
+            and not cells[min(column, len(cells) - 1)].text.strip()
+        )
+        if self.direction in ("up", "down"):
+            indices = (
+                range(row - 1, -1, -1) if self.direction == "up" else range(row + 1, len(ctx.table))
+            )
+            ahead = []
+            for index in indices:
+                if ctx.table[index].is_data():
+                    offset, fields = row_cells(index)
+                    if fields:
+                        ahead.append((offset, fields[min(column, len(fields) - 1)]))
+        elif ctx.table[row].is_data() and self.direction in ("left", "right"):
+            fields = cells[:column][::-1] if self.direction == "left" else cells[column + 1 :]
+            ahead = [(start, cell) for cell in fields]
+        else:
+            return sel
+
+        if not ahead:
+            return sel
+        target = motion_target([cell.text for _, cell in ahead], current_empty, self.count)
+        offset, cell = ahead[target]
+        padding = (
+            len(cell.text) - len(cell.text.lstrip())
+            if cell.text.strip()
+            else min(1, len(cell.text))
+        )
+        return sublime.Region(offset + cell.cell_region.begin + padding)
 
 
 class TableEditorNextField(AbstractTableCommand):
@@ -316,18 +430,22 @@ class TableEditorInsertRow(AbstractTableCommand):
 
 
 class TableEditorCopyCellCommand(AbstractTableCommand):
+    repeat_command = "table_editor_copy_cell"
+
     def run(self, edit, direction=None):
         self.direction = direction
-        super().run(edit)
+        super().run(edit, direction=direction)
 
     def run_operation(self, ctx):
         return ctx.table_driver.editor_copy_cell(ctx.table, ctx.table_pos, self.direction)
 
 
 class TableEditorInsertAdjacentCommand(AbstractTableCommand):
+    repeat_command = "table_editor_insert_adjacent"
+
     def run(self, edit, direction=None):
         self.direction = direction
-        super().run(edit)
+        super().run(edit, direction=direction)
 
     def run_operation(self, ctx):
         return ctx.table_driver.editor_insert_adjacent(ctx.table, ctx.table_pos, self.direction)
@@ -343,9 +461,11 @@ class TableEditorDeleteAdjacentCommand(AbstractTableCommand):
 
 
 class TableEditorDuplicateAdjacentCommand(AbstractTableCommand):
+    repeat_command = "table_editor_duplicate_adjacent"
+
     def run(self, edit, direction=None):
         self.direction = direction
-        super().run(edit)
+        super().run(edit, direction=direction)
 
     def run_operation(self, ctx):
         return ctx.table_driver.editor_duplicate_adjacent(ctx.table, ctx.table_pos, self.direction)

@@ -139,6 +139,36 @@ class MarkdownBufferTest(unittest.TestCase):
         view.sel.return_value = []
         self.assertFalse(command.is_enabled())
 
+    def test_repeat_replays_the_last_edit_only_inside_an_enabled_table(self):
+        values = {"enable_table_editor": True}
+        view = Mock()
+        selection = Mock()
+        selection.empty.return_value = True
+        selections = MagicMock()
+        selections.__iter__.side_effect = lambda: iter([selection])
+        selections.__len__.return_value = 1
+        selections.__getitem__.return_value = selection
+        view.sel.return_value = selections
+        view.settings().get.side_effect = values.get
+        view.settings().has.side_effect = values.__contains__
+        view.settings().set.side_effect = values.__setitem__
+        view.substr.return_value = "| a |"
+        insert = self.module.TableEditorInsertAdjacentCommand(view)
+        repeat = self.module.TableEditorRepeatCommand(view)
+        insert.run_one_sel = Mock(return_value=selection)
+
+        view.change_count.side_effect = [0, 1, 1, 1]
+        insert.run(None, direction="down")
+        insert.run(None, direction="up")
+        repeat.run(None)
+        view.run_command.assert_called_once_with(
+            "table_editor_insert_adjacent", {"direction": "down"}
+        )
+
+        view.substr.return_value = "Outside the table"
+        repeat.run(None)
+        self.assertEqual(view.run_command.call_count, 1)
+
     def test_linux_and_windows_keymaps_expose_directional_editing_layout(self):
         keymaps = []
         for platform in ("Linux", "Windows"):
@@ -151,13 +181,23 @@ class MarkdownBufferTest(unittest.TestCase):
 
         bindings = {tuple(entry["keys"]): entry for entry in keymaps[0]}
         expected = {
+            ("ctrl+alt+left",): ("table_editor_jump", "left"),
+            ("ctrl+alt+right",): ("table_editor_jump", "right"),
+            ("ctrl+alt+up",): ("table_editor_jump", "up"),
+            ("ctrl+alt+down",): ("table_editor_jump", "down"),
+            ("ctrl+k", "o", "t", "g", "up"): ("table_editor_jump", "up"),
+            ("ctrl+k", "o", "t", "g", "down"): ("table_editor_jump", "down"),
+            ("alt+;",): ("table_editor_repeat", None),
             ("alt+shift+i",): ("table_editor_select_cell_contents", None),
             ("alt+shift+h",): ("table_editor_copy_cell", "left"),
             ("alt+shift+j",): ("table_editor_copy_cell", "down"),
             ("alt+shift+k",): ("table_editor_copy_cell", "up"),
             ("alt+shift+l",): ("table_editor_copy_cell", "right"),
-            ("alt+shift+right",): ("table_editor_insert_adjacent", "right"),
-            ("ctrl+alt+right",): ("table_editor_delete_adjacent", "right"),
+            ("ctrl+k", "o", "t", "i", "right"): ("table_editor_insert_adjacent", "right"),
+            **{
+                ("ctrl+k", "o", "t", "d", direction): ("table_editor_delete_adjacent", direction)
+                for direction in ("left", "right", "up", "down")
+            },
             ("ctrl+alt+shift+right",): ("table_editor_duplicate_adjacent", "right"),
         }
         for keys, (command, direction) in expected.items():
@@ -165,6 +205,98 @@ class MarkdownBufferTest(unittest.TestCase):
                 self.assertEqual(bindings[keys]["command"], command)
                 if direction is not None:
                     self.assertEqual(bindings[keys]["args"]["direction"], direction)
+
+    def test_jump_uses_existing_cell_positions_and_skips_separators(self):
+        lines = ["| --- | --- |", "| a |  b |", r"| c\|d | e |", "| --- | --- |"]
+        syntax = self.command({}).detect_syntax()
+        view = Mock()
+        view.line.side_effect = lambda point: point
+        view.text_point.side_effect = lambda row, column: row * 100 + column
+        view.substr.side_effect = lambda point: lines[point // 100]
+        command = self.module.TableEditorJumpCommand(view)
+        command.create_context = Mock(
+            return_value=types.SimpleNamespace(
+                table=syntax.table_parser.parse_text("\n".join(lines)),
+                row_num=2,
+                first_table_row=0,
+                syntax=syntax,
+                visual_field_num=1,
+            )
+        )
+        sel = Mock()
+        sel.begin.return_value = 209
+        command.count = None
+        with patch.object(
+            self.module.sublime, "Region", side_effect=lambda point: point, create=True
+        ):
+            for direction, row, content in (
+                ("left", 2, r"c\|d"),
+                ("up", 1, "b"),
+            ):
+                with self.subTest(direction=direction):
+                    command.direction = direction
+                    self.assertEqual(
+                        command.run_one_sel(None, sel), row * 100 + lines[row].index(content)
+                    )
+        view.replace.assert_not_called()
+
+    def test_jump_finds_blanks_and_counted_motion_counts_every_cell(self):
+        lines = [
+            "| Order   | Date       | Motor   | Motor Date |",
+            "|---------|------------|---------|------------|",
+            "| 26K1452 | 2026-12-16 | 922810A | On Hand    |",
+            "| 26L1543 | 2026-12-23 | 921313A | 2026-12-23 |",
+            "| 26K1486 |            | 922810A | On Hand    |",
+            "| 26M1051 |            | 923744A | 2027-02-19 |",
+        ]
+        syntax = self.command({}).detect_syntax()
+        table = syntax.table_parser.parse_text("\n".join(lines))
+        view = Mock()
+        view.line.side_effect = lambda point: point
+        view.text_point.side_effect = lambda row, column: row * 100 + column
+        view.substr.side_effect = lambda point: lines[point // 100]
+        command = self.module.TableEditorJumpCommand(view)
+        ctx = types.SimpleNamespace(table=table, first_table_row=0, syntax=syntax)
+        command.create_context = Mock(return_value=ctx)
+        sel = Mock()
+        with patch.object(
+            self.module.sublime, "Region", side_effect=lambda point: point, create=True
+        ):
+            for row, col, direction, count, dest_row, dest_col in (
+                (2, 1, "down", None, 4, 1),
+                (4, 1, "down", None, 5, 1),
+                (5, 0, "right", None, 5, 1),
+                (5, 1, "right", None, 5, 3),
+                (5, 1, "left", None, 5, 0),
+                (5, 1, "right", 1, 5, 2),
+                (5, 0, "right", 12, 5, 3),
+                (0, 1, "down", 2, 3, 1),
+            ):
+                with self.subTest(row=row, col=col, direction=direction, count=count):
+                    ctx.row_num = row
+                    ctx.visual_field_num = col
+                    sel.begin.return_value = row * 100 + 2
+                    command.direction = direction
+                    command.count = count
+                    field = syntax.line_parser.parse(lines[dest_row]).cells[dest_col]
+                    expected = dest_row * 100 + field.cell_region.begin + 1
+                    self.assertEqual(command.run_one_sel(None, sel), expected)
+        view.replace.assert_not_called()
+
+    def test_count_input_executes_when_motion_letter_is_typed(self):
+        view = Mock()
+        view.size.return_value = 200
+        with patch.object(self.module.sublime, "Region", create=True):
+            self.module.read_table_motion(view, "1", "table_editor_jump", {})
+        window = view.window()
+        callback = window.show_input_panel.call_args.args[3]
+        callback("12")
+        view.run_command.assert_not_called()
+        callback("12j")
+        window.run_command.assert_called_once_with("hide_panel", {"cancel": True})
+        view.run_command.assert_called_once_with(
+            "table_editor_jump", {"direction": "down", "count": 12}
+        )
 
     def test_select_cell_contents_includes_escaped_pipes_but_not_padding(self):
         class Region:
