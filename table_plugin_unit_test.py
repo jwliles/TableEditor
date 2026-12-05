@@ -282,7 +282,7 @@ class MarkdownBufferTest(unittest.TestCase):
                 table=syntax.table_parser.parse_text("\n".join(lines)),
                 row_num=2,
                 first_table_row=0,
-                syntax=syntax,
+                lines=syntax.line_parser.parse_lines("\n".join(lines)),
                 visual_field_num=1,
             )
         )
@@ -318,7 +318,11 @@ class MarkdownBufferTest(unittest.TestCase):
         view.text_point.side_effect = lambda row, column: row * 100 + column
         view.substr.side_effect = lambda point: lines[point // 100]
         command = self.module.TableEditorTableJumpCommand(view)
-        ctx = types.SimpleNamespace(table=table, first_table_row=0, syntax=syntax)
+        ctx = types.SimpleNamespace(
+            table=table,
+            first_table_row=0,
+            lines=syntax.line_parser.parse_lines("\n".join(lines)),
+        )
         command.create_context = Mock(return_value=ctx)
         sel = Mock()
         with patch.object(
@@ -435,7 +439,7 @@ class MarkdownBufferTest(unittest.TestCase):
         ctx = types.SimpleNamespace(
             table=syntax.table_parser.parse_text(text),
             row_num=0,
-            syntax=syntax,
+            lines=syntax.line_parser.parse_lines(text),
             visual_field_num=0,
         )
         row = Region(100, 100 + len(text))

@@ -107,6 +107,56 @@ class MarkdownEditingTest(BaseTableTest):
         self.assertFalse(parser.is_table_row("+ Follow up on this order"))
         self.assertFalse(parser.is_table_row("Order notes"))
 
+    def test_inline_notes_stay_outside_the_formatted_table(self):
+        text = (
+            "|49+00|Dec|         No padding\n"
+            "| 49+00 | Dec |     Single-character padding\n"
+            "|  49+00  |  Dec  | Double-character padding"
+        )
+        parser = self.syntax.table_parser
+        table = parser.parse_text(text)
+        self.assertEqual([len(row) for row in table.rows], [2, 2, 2])
+        expected = (
+            "| 49+00 | Dec |         No padding\n"
+            "| 49+00 | Dec |     Single-character padding\n"
+            "| 49+00 | Dec |  Double-character padding"
+        )
+        self.assert_table_equals(expected, table.render())
+        self.assert_table_equals(expected, parser.parse_text(expected).render())
+        last = expected.splitlines()[-1]
+        self.assert_table_equals(last, parser.parse_text(last).render())
+
+    def test_open_final_cell_with_standard_padding_is_still_a_cell(self):
+        table = self.syntax.table_parser.parse_text("| Week | Month\n| 49+00 | Dec")
+        self.assert_table_equals("| Week  | Month |\n| 49+00 | Dec   |", table.render())
+
+    def test_shorthand_uses_the_width_of_a_complete_row_below_it(self):
+        parser = self.syntax.table_parser
+        text = "|A B C D\n|1 2 3 4 5 6\n| ! | @ | # | $ |"
+        formatted = "| A | B | C | D |\n| 1 | 2 | 3 | 4 | 5 6\n| ! | @ | # | $ |"
+        self.assert_table_equals(formatted, parser.parse_text(text).render())
+        self.assert_table_equals(formatted, parser.parse_text(formatted).render())
+
+        included = "| A | B | C | D     |\n| 1 | 2 | 3 | 4 5 6 |\n| ! | @ | # | $     |"
+        self.assert_table_equals(
+            included, parser.parse_text(formatted.replace("| 4 | 5 6", "| 4 5 6 |")).render()
+        )
+
+    def test_shorthand_keeps_a_continuous_token_in_one_cell(self):
+        table = self.syntax.table_parser.parse_text("|123456\n| ! | @ | # | $ |")
+        self.assert_table_equals("| 123456 |   |   |   |\n| !      | @ | # | $ |", table.render())
+
+    def test_shorthand_does_not_split_when_complete_rows_disagree_on_width(self):
+        table = self.syntax.table_parser.parse_text("|A B C\n| 1 | 2 |\n| ! | @ | # |")
+        self.assertEqual([cell.data.strip() for cell in table[0].columns], ["A B C", "", ""])
+
+    def test_complete_row_closes_a_matching_final_cell_even_with_extra_space(self):
+        parser = self.syntax.table_parser
+        text = "| A | B |     C\n| D | E | F |\n| G | H | I |"
+        self.assert_table_equals(
+            "| A | B | C |\n| D | E | F |\n| G | H | I |", parser.parse_text(text).render()
+        )
+
     def testBasic(self):
         unformatted = """
 | Name | Gender | Age |

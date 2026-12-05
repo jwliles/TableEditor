@@ -43,12 +43,13 @@ class TableContext:
         self.first_table_row = self._get_first_table_row(sel_row, sel_col)
         self.last_table_row = self._get_last_table_row(sel_row, sel_col)
         self.table_text = self._get_table_text(self.first_table_row, self.last_table_row)
-        self.visual_field_num = self._visual_field_num(sel_row, sel_col)
         self.row_num = sel_row - self.first_table_row
+        self.lines = self.syntax.line_parser.parse_lines(self.table_text)
+        self.visual_field_num = self.lines[self.row_num].field_num(sel_col) if self.lines else -1
 
         self.table_pos = tbase.TablePos(self.row_num, self.visual_field_num)
 
-        self.table = self.syntax.table_parser.parse_text(self.table_text)
+        self.table = self.syntax.table_parser.parse_lines(self.lines)
         self.table_driver = self.syntax.table_driver
         self.field_num = self.table_driver.visual_to_internal_index(
             self.table, self.table_pos
@@ -79,11 +80,6 @@ class TableContext:
     def _is_table_row(self, row):
         text = self._get_text(row)
         return self.syntax.table_parser.is_table_row(text)
-
-    def _visual_field_num(self, sel_row, sel_col):
-        line_text = self._get_text(sel_row)
-        line = self.syntax.line_parser.parse(line_text)
-        return line.field_num(sel_col)
 
     def _get_text(self, row):
         point = self.view.text_point(row, 0)
@@ -324,8 +320,7 @@ class TableEditorTableJumpCommand(AbstractTableCommand):
 
         def row_cells(index):
             start = self.view.text_point(ctx.first_table_row + index, 0)
-            line = ctx.syntax.line_parser.parse(self.view.substr(self.view.line(start)))
-            return start, line.cells
+            return start, ctx.lines[index].cells
 
         start, cells = row_cells(row)
         if ctx.table[row].is_data() and cells:
@@ -571,7 +566,7 @@ class TableEditorCellContents(AbstractTableCommand):
         if ctx.table[ctx.row_num].is_separator():
             return None
 
-        line = ctx.syntax.line_parser.parse(text)
+        line = ctx.lines[ctx.row_num]
         if not 0 <= ctx.visual_field_num < len(line.cells):
             return None
 
@@ -651,13 +646,6 @@ class TableEditorSplitColumnDown(AbstractTableCommand):
     or if next line is hline
     """
 
-    def remove_rest_line(self, edit, sel):
-        end_region = self.view.find(r"\|", sel.begin())
-        rest_region = sublime.Region(sel.begin(), end_region.begin())
-        rest_data = self.view.substr(rest_region)
-        self.view.replace(edit, rest_region, "")
-        return rest_data.strip()
-
     def run_one_sel(self, edit, sel):
         ctx = self.create_context(sel)
         field_num = ctx.field_num
@@ -677,13 +665,14 @@ class TableEditorSplitColumnDown(AbstractTableCommand):
                 )
                 return self.table_pos_sel(ctx, ctx.table_pos)
 
-        (_sel_row, _sel_col) = self.view.rowcol(sel.begin())
-        rest_data = self.remove_rest_line(edit, sel)
-
-        ctx = self.create_context(sel)
-
-        field_num = ctx.field_num
-        row_num = ctx.row_num
+        cells = ctx.lines[row_num].cells
+        if not cells:
+            return self.table_pos_sel(ctx, ctx.table_pos)
+        cell = cells[ctx.visual_field_num]
+        _, column = self.view.rowcol(sel.begin())
+        split = max(0, column - cell.cell_region.begin)
+        ctx.table[row_num][field_num].data = cell.text[:split]
+        rest_data = cell.text[split:].strip()
 
         if row_num + 1 == len(ctx.table) or ctx.table[row_num + 1].is_separator():
             ctx.table.insert_empty_row(row_num + 1)

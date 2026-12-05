@@ -110,6 +110,7 @@ class Row:
         self.table = table
         self.syntax = table.syntax
         self.columns = []
+        self.suffix = ""
 
     def __getitem__(self, index):
         return self.columns[index]
@@ -380,7 +381,7 @@ class TextTable:
         return True
 
     def render_lines(self):
-        return [self.prefix + row.render() for row in self.rows]
+        return [self.prefix + row.render() + row.suffix for row in self.rows]
 
     def render(self):
         return "\n".join(self.render_lines())
@@ -452,6 +453,7 @@ class TextTable:
 
         parsed = self.syntax.table_parser.parse_text(self.rows[source].render())
         duplicate = parsed.rows[0]
+        duplicate.suffix = self.rows[source].suffix
         duplicate.table = self
         duplicate.syntax = self.syntax
         for column in duplicate.columns:
@@ -878,6 +880,7 @@ class BaseTableParser:
 
     def parse_row(self, table, line):
         row = self.create_row(table, line)
+        row.suffix = line.suffix
 
         for line_cell in line.cells:
             column = self.create_column(table, row, line_cell)
@@ -902,10 +905,11 @@ class BaseTableParser:
         return all(re.match(regex, col) for col in str_cols)
 
     def parse_text(self, text):
+        return self.parse_lines(self.syntax.line_parser.parse_lines(text))
+
+    def parse_lines(self, lines):
         table = TextTable(self.syntax)
-        lines = text.splitlines()
         for ind, line in enumerate(lines):
-            line = self.syntax.line_parser.parse(line)
             if ind == 0:
                 table.prefix = line.prefix
             row = self.parse_row(table, line)

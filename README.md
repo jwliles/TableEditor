@@ -38,6 +38,18 @@ preceded by indentation. A trailing pipe is recommended. The plugin uses its
 existing MultiMarkdown engine, but a document does not need a Markdown extension
 or Markdown syntax highlighting for table editing to work.
 
+When the fully delimited rows agree on a width, that width applies to shorthand
+rows with just a leading pipe. Spaces or tabs separate the cells. For example,
+in a four-column table, `|1 2 3 4 5 6` puts `1` through `4` in the cells and
+leaves `5 6` after the closing pipe. A row like `|123456` puts the whole token
+in the first cell and leaves the other cells empty. Use pipes to delimit cells
+that contain spaces.
+
+In a table without a fully delimited row, separate an inline note from the
+closing pipe with at least two spaces or a tab. Rows of the same width as an
+annotated row can also use a single space before a note. Formatting expands
+that gap to two spaces.
+
 Other upstream table formats and macOS key bindings have been removed. This is a
 text editor plugin: it does not provide spreadsheet formulas or Markdown previews.
 

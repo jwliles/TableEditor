@@ -47,13 +47,27 @@ class LineCell:
             self.right_border_text = "|"
         else:
             self.right_border_text = line_text[self.right_border.begin : self.right_border.end]
-        self.left_border_text = line_text[self.left_border.begin : self.left_border.end]
+        self.left_border_text = line_text[self.left_border.begin : self.left_border.end] or "|"
 
 
 class Line:
     def __init__(self):
         self.cells = []
         self.prefix = ""
+        self.suffix = ""
+
+    def closed(self):
+        return bool(self.cells) and (
+            self.cells[-1].right_border.begin < self.cells[-1].right_border.end
+        )
+
+    def split_suffix(self, gap):
+        if len(self.cells) < 2:
+            return
+        tail = self.cells[-1]
+        if tail.right_border.begin == tail.right_border.end and re.match(gap, tail.text):
+            self.cells.pop()
+            self.suffix = tail.text
 
     def str_cols(self):
         return [cell.text for cell in self.cells]
@@ -69,6 +83,55 @@ class Line:
 class LineParser:
     def __init__(self, border_pattern):
         self.border_pattern = border_pattern
+
+    def parse_lines(self, text):
+        source = text.splitlines()
+        lines = [self.parse(text_line) for text_line in source]
+        closed_widths = {
+            sum(len(cell.right_border_text) for cell in line.cells)
+            for line in lines
+            if line.closed()
+        }
+        width = next(iter(closed_widths)) if len(closed_widths) == 1 else None
+
+        for text_line, line in zip(source, lines):
+            if not line.cells or line.closed():
+                continue
+            if len(line.cells) == 1 and width is not None:
+                self.expand_shorthand(text_line, line, width)
+                continue
+            open_width = sum(len(cell.right_border_text) for cell in line.cells)
+            if open_width - 1 == width:
+                line.split_suffix(r"(?=.)")
+            elif open_width not in closed_widths:
+                line.split_suffix(r"(?: {2,}|[ \t]*\t[ \t]*)(?=\S)")
+
+        annotated_widths = {len(line.cells) for line in lines if line.suffix}
+        for line in lines:
+            if not closed_widths and not line.suffix and len(line.cells) - 1 in annotated_widths:
+                line.split_suffix(r" (?=\S)")
+                if line.suffix:
+                    # Keep the note recognizable if it becomes the only row.
+                    line.suffix = " " + line.suffix
+        return lines
+
+    def expand_shorthand(self, text, line, width):
+        cell = line.cells[0]
+        if cell.left_border_text != "|":
+            return
+        tokens = list(re.compile(r"\S+").finditer(text, cell.left_border.end))
+        if len(tokens) <= 1:
+            return
+        line.cells = [
+            LineCell(
+                text,
+                cell.left_border if index == 0 else LineRegion(token.start(), token.start()),
+                LineRegion(token.end(), token.end()),
+            )
+            for index, token in enumerate(tokens[:width])
+        ]
+        if len(tokens) > width:
+            line.suffix = text[tokens[width - 1].end() :]
 
     def parse(self, line_text):
 
